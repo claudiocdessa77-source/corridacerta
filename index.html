@@ -667,11 +667,38 @@ function editar(id){
   fecharModal();
   mostrarTab('reg');
 }
+// Se a corrida foi montada a partir de uma rota e a combinação de DE/PARA não existe, cria a rota automaticamente
+async function garantirRotaDaCorrida(r){
+  const de = [], para = [];
+  for (const parte of r.destino.split(' / ').map(s => s.trim()).filter(Boolean)) {
+    const l = lugaresCad.find(x => labelCorrida(chaveDe(x)) === parte);
+    if (!l) return 'Rota não criada: há lugares fora do cadastro.';
+    de.push(chaveDe(l));
+  }
+  for (const p of r.passageiros) {
+    const l = lugaresCad.find(x => labelCorrida(chaveDe(x)) === p.bairro);
+    if (!l) return 'Rota não criada: há lugares fora do cadastro.';
+    para.push(chaveDe(l));
+  }
+  if (!de.length || !para.length) return '';
+  const chave = (d, p) => [...d].sort().join('|') + '>' + [...p].sort().join('|');
+  const minha = chave(de, para);
+  const existe = rotas.find(x => (x.cidade || CIDADE_PADRAO) === CIDADE_PADRAO && chave(listaDe(x), listaPara(x)) === minha);
+  if (existe) return '';
+  try {
+    const nome = proximoCodigoRota('ROTA');
+    const agora = new Date().toISOString();
+    await fs.collection('rotas').add({nome, de, para, cidade: CIDADE_PADRAO, motoristaUid: perfil.uid, motoristaNome: perfil.nome, criadoEm: agora, alteradoEm: agora});
+    await carregarRotas();
+    return 'Nova rota ' + nome + ' criada com essa combinação.';
+  } catch (e) { return 'Erro ao criar rota: ' + e.message; }
+}
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   const r = lerForm();
   const erro = validar(r);
   if (erro) return toast(erro);
+  const rotaId = $('rotaSel').value;
   const agora = new Date().toISOString();
   try {
     if (editId) {
@@ -680,7 +707,8 @@ $('form').addEventListener('submit', async e => {
       await fs.collection('corridas').add({...r, motoristaUid: alvo.uid, motoristaNome: alvo.nome, criadoEm: agora, alteradoEm: agora});
     }
   } catch (err) { return toast('Erro ao salvar: ' + err.message); }
-  toast(editId ? 'Corrida atualizada' : 'Corrida salva');
+  const extra = rotaId ? await garantirRotaDaCorrida(r) : '';
+  toast((editId ? 'Corrida atualizada' : 'Corrida salva') + (extra ? '. ' + extra : ''));
   limparForm();
   await recarregar();
   if (isAdmin()) carregarAdmin();
