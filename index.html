@@ -169,8 +169,7 @@ input[type=password],input[type=email]{text-transform:none}
         <h3 id="rotaTitulo">CRIAR MELHOR ROTA</h3>
         <label for="rCodigo">Código da rota (sugerido, pode alterar)</label>
         <input id="rCodigo" maxlength="80" placeholder="Será sugerido ao escolher DE e PARA" autocomplete="off">
-        <label for="rCidade">Cidade ou região (ajuda o mapa)</label>
-        <input id="rCidade" value="Salvador, BA" maxlength="60">
+        <input id="rCidade" type="hidden" value="Salvador, BA">
         <label for="rDeSel">DE (um ou mais)</label>
         <select id="rDeSel"></select>
         <div id="rDeChips" style="margin-top:8px"></div>
@@ -642,16 +641,13 @@ function linkGoogle(de, para, cidade){
     + '&origin=' + encodeURIComponent(orig[0])
     + '&destination=' + encodeURIComponent(dests[dests.length - 1]);
   const meio = [...orig.slice(1), ...dests.slice(0, -1)];
-  if (meio.length) {
-    const opt = de.length === 1 && dests.length > 1;
-    url += '&waypoints=' + encodeURIComponent((opt ? ['optimize:true'] : []).concat(meio).join('|'));
-  }
+  if (meio.length) url += '&waypoints=' + encodeURIComponent(meio.join('|'));
   return url;
 }
 function textoRota(r, cidade){
   const de = listaDe(r), para = listaPara(r);
   return `${r.nome}\nDE: ${de.map(rotulo).join(' / ')}\nPARA: ${para.map(rotulo).join(' / ')}`
-    + `\n\nGoogle Maps (melhor rota):\n${linkGoogle(de, para, cidade)}`
+    + `\n\nGoogle Maps (rota):\n${linkGoogle(de, para, cidade)}`
     + `\n\nWaze (por lugar):\n` + [...de, ...para].map(p => '• ' + rotulo(p) + ': ' + linkWaze(p, cidade)).join('\n');
 }
 function htmlRota(r, cidade){
@@ -664,7 +660,7 @@ function htmlRota(r, cidade){
     + `a.btn{display:block;background:#1e3a5f;color:#fff;padding:12px;border-radius:10px;text-align:center;text-decoration:none;margin:12px 0}li{margin-bottom:12px}</style>`
     + `</head><body><h2>${esc(r.nome)}</h2>`
     + `<p><b>DE:</b> ${esc(de.map(rotulo).join(' / '))}<br><b>PARA:</b> ${esc(para.map(rotulo).join(' / '))}</p>`
-    + `<a class="btn" href="${linkGoogle(de, para, cidade)}">Abrir melhor rota no Google Maps</a>`
+    + `<a class="btn" href="${linkGoogle(de, para, cidade)}">Abrir rota no Google Maps</a>`
     + `<h3>Waze (um destino por vez)</h3><ul>${itens}</ul></body></html>`;
 }
 function baixarRota(id){
@@ -682,14 +678,19 @@ function atualizaPreview(){
   }
   const nome = $('rCodigo').value.trim() || 'ROTA';
   $('previewRota').innerHTML = `<b>${esc(nome)}</b><br>DE: ${esc(multi.de.map(rotulo).join(' / '))}<br>PARA: ${esc(multi.para.map(rotulo).join(' / '))}<br><br>`
-    + `<a href="${linkGoogle(multi.de, multi.para, cidade)}" target="_blank" rel="noopener">Abrir melhor rota no Google Maps</a><br>`
+    + `<a href="${linkGoogle(multi.de, multi.para, cidade)}" target="_blank" rel="noopener">Abrir rota no Google Maps</a><br>`
     + [...multi.de, ...multi.para].map(p => `<a href="${linkWaze(p, cidade)}" target="_blank" rel="noopener">Waze: ${esc(rotulo(p))}</a>`).join('<br>');
 }
 // Código sugestivo: ROTA 1 · VAI0001 > VEM0002 +1
+// Código da rota: VAI (DE é empresa) ou VEM (DE é pessoa) + sequência própria
+const tipoDe = k => { const l = achar(k); return l && l.tipo ? l.tipo : 'VAI'; };
+function proximoCodigoRota(prefixo){
+  const nums = rotas.filter(r => String(r.nome).startsWith(prefixo)).map(r => parseInt(String(r.nome).slice(prefixo.length), 10) || 0);
+  return prefixo + String(Math.max(0, ...nums) + 1).padStart(4, '0');
+}
 function codigoSugerido(){
   if (!multi.de.length || !multi.para.length) return '';
-  const n = rotaEditId ? numRota((rotas.find(x => x.id === rotaEditId) || {}).nome) : proximoNumeroRota();
-  return `ROTA ${n} · ${multi.de[0]} > ${multi.para[0]}` + (multi.para.length > 1 ? ` +${multi.para.length - 1}` : '');
+  return proximoCodigoRota(tipoDe(multi.de[0]));
 }
 function atualizaCodigo(){
   if (codigoEditado) return;
@@ -762,7 +763,7 @@ function editarRota(id){
 async function salvarRota(){
   if (!multi.de.length) return toast('Escolha ao menos um lugar em DE');
   if (!multi.para.length) return toast('Escolha ao menos um lugar em PARA');
-  const nome = $('rCodigo').value.trim().toUpperCase() || codigoSugerido() || ('ROTA ' + proximoNumeroRota());
+  const nome = $('rCodigo').value.trim().toUpperCase() || codigoSugerido() || proximoCodigoRota('VAI');
   const cidade = $('rCidade').value.trim() || CIDADE_PADRAO;
   const agora = new Date().toISOString();
   const dados = {nome, de: [...multi.de], para: [...multi.para], cidade, alteradoEm: agora};
@@ -821,7 +822,7 @@ async function salvarLugar(){
 }
 function abrirLugares(){
   const html = lugaresCad.length
-    ? lugaresCad.map(l => `<div class="item"><div style="flex:1;min-width:0"><b>${esc(l.codigo || '')} · ${esc(l.nome)}</b><br><small>${esc(l.endereco || '')}</small></div>`
+    ? lugaresCad.map(l => `<div class="item"><div style="flex:1;min-width:0"><b>${esc(l.nome)}</b><br><small>${esc(l.endereco || '')}</small></div>`
       + `<button class="btn danger acao" type="button" data-lug-del="${l.id}">EXCLUIR</button></div>`).join('')
     : '<p class="muted">Nenhum cadastro.</p>';
   abrirModal('CADASTROS (' + lugaresCad.length + ')', html);
