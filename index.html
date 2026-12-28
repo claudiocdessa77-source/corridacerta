@@ -216,7 +216,7 @@ input:focus,select:focus{outline:none;border-color:var(--pri2);box-shadow:0 0 0 
         <button type="button" class="btn sec" id="btnVerLugares">VER / EXCLUIR LUGARES</button>
       </div>
       <div class="card">
-        <h3 id="rotaTitulo">CRIAR MELHOR ROTA</h3>
+        <h3 id="rotaTitulo">CRIAR ROTA</h3>
         <input id="rCodigo" type="hidden">
         <input id="rCidade" type="hidden" value="Salvador, BA">
         <label for="rDeSel">DE (um ou mais)</label>
@@ -806,7 +806,7 @@ function limparRota(){
   rotaEditId = null;
   multi = {de: [], para: []};
   codigoEditado = false;
-  $('rotaTitulo').textContent = 'CRIAR MELHOR ROTA';
+  $('rotaTitulo').textContent = 'CRIAR ROTA';
   $('btnSalvarRota').textContent = 'Salvar rota';
   $('btnCancelarRota').classList.add('hide');
   if (!$('rCidade').value.trim()) $('rCidade').value = CIDADE_PADRAO;
