@@ -1222,6 +1222,8 @@ document.addEventListener('click', e => {
   if (ver) return verComo(ver.dataset.ver, ver.dataset.nome);
   const at = e.target.closest('[data-ativo]');
   if (at) return alternarAtivo(at.dataset.ativo);
+  const exm = e.target.closest('[data-excl-motorista]');
+  if (exm) return excluirMotorista(exm.dataset.exclMotorista);
   const re = e.target.closest('[data-rota-edit]');
   if (re) return editarRota(re.dataset.rotaEdit);
   const rs = e.target.closest('[data-rota-send]');
@@ -1261,7 +1263,8 @@ function renderAdmin(){
       </div>
       <div style="text-align:right;white-space:nowrap">
         <b>${moeda(somaValor(mine))}</b><br>
-        ${u.uid === perfil.uid ? '' : `<button class="btn sec acao" type="button" data-ativo="${u.uid}">${inativo ? 'ATIVAR' : 'DESATIVAR'}</button>`}
+        ${u.uid === perfil.uid ? '' : `<button class="btn sec acao" type="button" data-ativo="${u.uid}">${inativo ? 'ATIVAR' : 'DESATIVAR'}</button>
+        <button class="btn danger acao" type="button" data-excl-motorista="${u.uid}">EXCLUIR</button>`}
       </div>
     </div>`;
   }).join('') || '<p class="muted">Nenhum usuário cadastrado.</p>';
@@ -1288,6 +1291,19 @@ async function verComo(uid, nome){
   fecharModal();
   mostrarTab('painel');
   await recarregar();
+}
+// Remove o cadastro do motorista no app. O login dele continua no Firebase Authentication
+// (o app não consegue apagar contas de outros usuários) e precisa ser removido lá também.
+async function excluirMotorista(uid){
+  const u = usuarios.find(x => x.uid === uid);
+  if (!u || uid === perfil.uid) return toast('Não é possível excluir a própria conta');
+  const qtd = todas.filter(r => r.motoristaUid === uid).length;
+  if (!confirm(`Excluir o cadastro de ${u.nome}?\n\nEle deixa de conseguir entrar no app. As ${qtd} corridas dele continuam no histórico.\n\nDepois, remova também o login em Firebase → Authentication → Usuários.`)) return;
+  try { await fs.collection('usuarios').doc(uid).delete(); }
+  catch (e) { return toast('Erro: ' + e.message); }
+  usuarios = usuarios.filter(x => x.uid !== uid);
+  renderAdmin();
+  toast('Motorista excluído');
 }
 async function alternarAtivo(uid){
   const u = usuarios.find(x => x.uid === uid);
