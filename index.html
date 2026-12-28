@@ -154,7 +154,7 @@ input[type=password],input[type=email]{text-transform:none}
     <!-- ROTAS -->
     <section id="tab-rotas" class="hide">
       <div class="card">
-        <h3>LUGARES / PESSOAS</h3>
+        <h3 id="lugarTitulo">LUGARES / PESSOAS</h3>
         <p class="muted">Preencha só LUGAR ou só PESSOA. O código sai sozinho: VAI para lugar (empresa) e VEM para pessoa.</p>
         <label for="lLugar">Lugar (empresa)</label>
         <input id="lLugar" maxlength="80" placeholder="Ex.: IPÊ" autocomplete="off">
@@ -163,12 +163,12 @@ input[type=password],input[type=email]{text-transform:none}
         <label for="lEnd">Endereço</label>
         <input id="lEnd" maxlength="160" placeholder="Ex.: AVENIDA DO MATATU, 72, MATATU, SALVADOR - BA" autocomplete="off">
         <button type="button" class="btn sec" id="btnSalvarLugar">+ SALVAR LUGAR</button>
+        <button type="button" class="btn sec hide" id="btnCancelarLugar">Cancelar edição</button>
         <button type="button" class="btn sec" id="btnVerLugares">VER / EXCLUIR LUGARES</button>
       </div>
       <div class="card">
         <h3 id="rotaTitulo">CRIAR MELHOR ROTA</h3>
-        <label for="rCodigo">Código da rota (sugerido, pode alterar)</label>
-        <input id="rCodigo" maxlength="80" placeholder="Será sugerido ao escolher DE e PARA" autocomplete="off">
+        <input id="rCodigo" type="hidden">
         <input id="rCidade" type="hidden" value="Salvador, BA">
         <label for="rDeSel">DE (um ou mais)</label>
         <select id="rDeSel"></select>
@@ -621,7 +621,8 @@ const nomeTxt = tp => tp === 'de' ? 'DE' : 'PARA';
 const chaveDe = l => l.codigo || l.nome;
 const achar = k => lugaresCad.find(x => chaveDe(x) === k || x.nome === k);
 const nomeDe = k => { const l = achar(k); return l ? l.nome : k; };
-const rotulo = k => { const l = achar(k); return l && l.codigo ? `${l.codigo} · ${l.nome}` : (l ? l.nome : k); };
+// Nas listas de DE e PARA aparece só o nome; o código existe apenas nos cadastros
+const rotulo = k => nomeDe(k);
 // VAI0001 para lugar, VEM0001 para pessoa, sequência pelos cadastros existentes
 function proximoCodigo(tipo){
   const nums = lugaresCad.filter(l => l.tipo === tipo).map(l => parseInt(String(l.codigo || '').slice(3), 10) || 0);
@@ -676,7 +677,7 @@ function atualizaPreview(){
     $('previewRota').textContent = 'Escolha ao menos um DE e um PARA para ver a rota.';
     return;
   }
-  const nome = $('rCodigo').value.trim() || 'ROTA';
+  const nome = $('rCodigo').value.trim() || 'SERÁ GERADO AO SALVAR';
   $('previewRota').innerHTML = `<b>${esc(nome)}</b><br>DE: ${esc(multi.de.map(rotulo).join(' / '))}<br>PARA: ${esc(multi.para.map(rotulo).join(' / '))}<br><br>`
     + `<a href="${linkGoogle(multi.de, multi.para, cidade)}" target="_blank" rel="noopener">Abrir rota no Google Maps</a><br>`
     + [...multi.de, ...multi.para].map(p => `<a href="${linkWaze(p, cidade)}" target="_blank" rel="noopener">Waze: ${esc(rotulo(p))}</a>`).join('<br>');
@@ -688,13 +689,9 @@ function proximoCodigoRota(prefixo){
   const nums = rotas.filter(r => String(r.nome).startsWith(prefixo)).map(r => parseInt(String(r.nome).slice(prefixo.length), 10) || 0);
   return prefixo + String(Math.max(0, ...nums) + 1).padStart(4, '0');
 }
-function codigoSugerido(){
-  if (!multi.de.length || !multi.para.length) return '';
-  return proximoCodigoRota(tipoDe(multi.de[0]));
-}
+// O código da rota só é gerado ao salvar
 function atualizaCodigo(){
-  if (codigoEditado) return;
-  $('rCodigo').value = codigoSugerido();
+  if (!rotaEditId) $('rCodigo').value = '';
 }
 function renderMulti(tp){
   const lista = multi[tp];
@@ -763,7 +760,7 @@ function editarRota(id){
 async function salvarRota(){
   if (!multi.de.length) return toast('Escolha ao menos um lugar em DE');
   if (!multi.para.length) return toast('Escolha ao menos um lugar em PARA');
-  const nome = $('rCodigo').value.trim().toUpperCase() || codigoSugerido() || proximoCodigoRota('VAI');
+  const nome = $('rCodigo').value.trim().toUpperCase() || proximoCodigoRota('ROTA');
   const cidade = $('rCidade').value.trim() || CIDADE_PADRAO;
   const agora = new Date().toISOString();
   const dados = {nome, de: [...multi.de], para: [...multi.para], cidade, alteradoEm: agora};
@@ -800,6 +797,27 @@ async function enviarRota(id){
   } catch (e) { toast('Não foi possível copiar'); }
 }
 // Cada cadastro é LUGAR (VAI) ou PESSOA (VEM), nunca os dois
+let lugarEditId = null;
+function limparLugarForm(){
+  lugarEditId = null;
+  $('lLugar').value = ''; $('lPessoa').value = ''; $('lEnd').value = '';
+  $('lugarTitulo').textContent = 'LUGARES / PESSOAS';
+  $('btnSalvarLugar').textContent = '+ SALVAR LUGAR';
+  $('btnCancelarLugar').classList.add('hide');
+}
+function editarLugar(id){
+  const l = lugaresCad.find(x => x.id === id);
+  if (!l) return;
+  lugarEditId = id;
+  $('lLugar').value = l.tipo === 'VEM' ? '' : l.nome;
+  $('lPessoa').value = l.tipo === 'VEM' ? l.nome : '';
+  $('lEnd').value = l.endereco || '';
+  $('lugarTitulo').textContent = 'EDITAR CADASTRO';
+  $('btnSalvarLugar').textContent = 'Salvar alterações';
+  $('btnCancelarLugar').classList.remove('hide');
+  fecharModal();
+  window.scrollTo(0, 0);
+}
 async function salvarLugar(){
   const lugar = $('lLugar').value.trim().toUpperCase();
   const pessoa = $('lPessoa').value.trim().toUpperCase();
@@ -809,21 +827,41 @@ async function salvarLugar(){
   if (!endereco) return toast('Digite o endereço');
   const nome = lugar || pessoa;
   const tipo = lugar ? 'VAI' : 'VEM';
-  if (lugaresCad.some(l => l.nome === nome)) return toast('Esse cadastro já existe');
+  if (lugaresCad.some(l => l.nome === nome && l.id !== lugarEditId)) return toast('Esse cadastro já existe');
+  if (lugarEditId) {
+    const atual = lugaresCad.find(x => x.id === lugarEditId);
+    if (!atual) return toast('Cadastro não encontrado');
+    // Se trocou LUGAR por PESSOA (ou o contrário), o código muda e as rotas são atualizadas
+    const codigo = atual.tipo === tipo ? atual.codigo : proximoCodigo(tipo);
+    try {
+      await fs.collection('lugares').doc(lugarEditId).update({nome, tipo, codigo, endereco, alteradoEm: new Date().toISOString()});
+      if (codigo !== atual.codigo) {
+        for (const r of rotas) {
+          const de = listaDe(r).map(k => k === atual.codigo ? codigo : k);
+          const para = listaPara(r).map(k => k === atual.codigo ? codigo : k);
+          if (de.join() !== listaDe(r).join() || para.join() !== listaPara(r).join())
+            await fs.collection('rotas').doc(r.id).update({de, para});
+        }
+      }
+    } catch (e) { return toast('Erro ao salvar: ' + e.message); }
+    toast('Cadastro atualizado');
+    limparLugarForm();
+    await carregarRotas();
+    return;
+  }
   const codigo = proximoCodigo(tipo);
   try {
     await fs.collection('lugares').add({nome, tipo, codigo, endereco, motoristaUid: perfil.uid, motoristaNome: perfil.nome, criadoEm: new Date().toISOString()});
   } catch (e) { return toast('Erro ao salvar: ' + e.message); }
-  $('lLugar').value = '';
-  $('lPessoa').value = '';
-  $('lEnd').value = '';
+  limparLugarForm();
   toast('Cadastrado: ' + codigo);
   await carregarRotas();
 }
 function abrirLugares(){
   const html = lugaresCad.length
     ? lugaresCad.map(l => `<div class="item"><div style="flex:1;min-width:0"><b>${esc(l.nome)}</b><br><small>${esc(l.endereco || '')}</small></div>`
-      + `<button class="btn danger acao" type="button" data-lug-del="${l.id}">EXCLUIR</button></div>`).join('')
+      + `<div style="white-space:nowrap"><button class="btn sec acao" type="button" data-lug-edit="${l.id}">EDITAR</button> `
+      + `<button class="btn danger acao" type="button" data-lug-del="${l.id}">EXCLUIR</button></div></div>`).join('')
     : '<p class="muted">Nenhum cadastro.</p>';
   abrirModal('CADASTROS (' + lugaresCad.length + ')', html);
 }
@@ -866,6 +904,7 @@ $('rotaSel').onchange = () => {
   toast(r.nome + ' preenchida');
 };
 $('btnSalvarLugar').onclick = salvarLugar;
+$('btnCancelarLugar').onclick = () => { limparLugarForm(); toast('Edição cancelada'); };
 $('btnVerLugares').onclick = abrirLugares;
 $('rDeSel').onchange = () => { const v = $('rDeSel').value; $('rDeSel').value = ''; adicionarMulti('de', v); };
 $('rParaSel').onchange = () => { const v = $('rParaSel').value; $('rParaSel').value = ''; adicionarMulti('para', v); };
@@ -961,6 +1000,8 @@ document.addEventListener('click', e => {
   if (rd) return excluirRota(rd.dataset.rotaDel);
   const ld = e.target.closest('[data-lug-del]');
   if (ld) return excluirLugar(ld.dataset.lugDel);
+  const le = e.target.closest('[data-lug-edit]');
+  if (le) return editarLugar(le.dataset.lugEdit);
   const mr = e.target.closest('[data-multi-rm]');
   if (mr) { const [tp, ix] = mr.dataset.multiRm.split('|'); multi[tp].splice(Number(ix), 1); return renderMulti(tp); }
   const ra = e.target.closest('[data-rota-arq]');
