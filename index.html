@@ -116,6 +116,7 @@ input[type=password],input[type=email]{text-transform:none}
 
           <label>Roteiros / passageiros (até 6)</label>
           <div id="pax"></div>
+          <datalist id="lugares"></datalist>
           <button type="button" class="btn sec" id="addPax">+ Adicionar roteiro</button>
 
           <div class="row" style="margin-top:6px">
@@ -147,6 +148,27 @@ input[type=password],input[type=email]{text-transform:none}
       </div>
     </section>
 
+    <!-- ROTAS -->
+    <section id="tab-rotas" class="hide">
+      <div class="card">
+        <h3 id="rotaTitulo">NOVA ROTA</h3>
+        <label for="rCidade">Cidade ou região (ajuda o mapa a localizar os lugares)</label>
+        <input id="rCidade" value="Salvador, BA" maxlength="60">
+        <label>Lugares da rota, na ordem</label>
+        <div id="paradas"></div>
+        <button type="button" class="btn sec" id="addParada">+ ADICIONAR LUGAR</button>
+        <div class="card" style="margin:10px 0 0;background:#f9fafb;text-transform:none">
+          <div id="previewRota" class="muted"></div>
+        </div>
+        <button type="button" class="btn" id="btnSalvarRota">Salvar rota</button>
+        <button type="button" class="btn sec hide" id="btnCancelarRota">Cancelar edição</button>
+      </div>
+      <div class="card">
+        <h3>MINHAS ROTAS</h3>
+        <div id="listaRotas"></div>
+      </div>
+    </section>
+
     <!-- PAINEL -->
     <section id="tab-painel" class="hide">
       <div class="chips" id="chips">
@@ -166,7 +188,7 @@ input[type=password],input[type=email]{text-transform:none}
         <button class="kpi" data-kpi="valor"><div class="n" id="kValor">R$ 0,00</div><div class="l">Valor total</div></button>
         <button class="kpi" data-kpi="normal"><div class="n" id="kNormal">0</div><div class="l">Normal · <span id="vNormal">R$ 0,00</span></div></button>
         <button class="kpi" data-kpi="extra"><div class="n" id="kExtra">0</div><div class="l">Extra · <span id="vExtra">R$ 0,00</span></div></button>
-        <button class="kpi big" data-kpi="pax"><div class="n" id="kPax">0</div><div class="l">Passageiros transportados</div></button>
+        <button class="kpi big" data-kpi="pax"><div class="n" id="kPax">0</div><div class="l">Roteiros atendidos</div></button>
       </div>
 
       <h3 style="margin:18px 4px 8px">Corridas do período</h3>
@@ -223,6 +245,7 @@ input[type=password],input[type=email]{text-transform:none}
   <nav>
     <button type="button" data-tab="reg" class="on">➕ Registrar</button>
     <button type="button" data-tab="painel">📊 Painel</button>
+    <button type="button" data-tab="rotas">🗺️ Rotas</button>
     <button type="button" data-tab="admin" class="so-adm hide">⚙️ ADM</button>
     <button type="button" data-tab="conta">👤 Conta</button>
   </nav>
@@ -399,8 +422,10 @@ auth.onAuthStateChanged(async user => {
     document.querySelectorAll('.so-adm').forEach(el => el.classList.toggle('hide', !isAdmin()));
     initDatas();
     limparForm();
+    limparRota();
     mostrarTab('reg');
     await recarregar();
+    await carregarRotas();
   } catch (e) {
     $('lMsg').textContent = 'Erro ao carregar seu cadastro. Verifique a conexão.';
   }
@@ -431,11 +456,12 @@ $('btnVoltarAdm').onclick = async () => {
 
 /* ===== Navegação ===== */
 function mostrarTab(t){
-  ['reg', 'painel', 'admin', 'conta'].forEach(x => $('tab-' + x).classList.toggle('hide', x !== t));
+  ['reg', 'painel', 'rotas', 'admin', 'conta'].forEach(x => $('tab-' + x).classList.toggle('hide', x !== t));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   if (t === 'painel') renderPainel();
   if (t === 'admin' && isAdmin()) carregarAdmin();
   if (t === 'conta') renderConta();
+  if (t === 'rotas') carregarRotas();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => mostrarTab(b.dataset.tab));
@@ -460,18 +486,16 @@ function addPaxRow(bairro = '', nome = ''){
   const d = document.createElement('div');
   d.className = 'pax';
   d.innerHTML = `<button type="button" class="x" aria-label="Remover roteiro">×</button>
-    <label class="lbl-pax">${labelPax()}</label><input class="pb" maxlength="50" autocomplete="off">
-    <label>Nome do passageiro</label><input class="pn" maxlength="60" autocomplete="off">`;
+    <label class="lbl-pax">${labelPax()}</label><input class="pb" maxlength="60" autocomplete="off" list="lugares">`;
   d.querySelector('.pb').value = bairro;
-  d.querySelector('.pn').value = nome;
   d.querySelector('.x').onclick = () => { d.remove(); atualizaPax(); };
   $('pax').appendChild(d);
   atualizaPax();
 }
 function lerForm(){
   const passageiros = [...document.querySelectorAll('.pax')]
-    .map(d => ({bairro: d.querySelector('.pb').value.trim(), nome: d.querySelector('.pn').value.trim()}))
-    .filter(p => p.bairro || p.nome);
+    .map(d => ({bairro: d.querySelector('.pb').value.trim()}))
+    .filter(p => p.bairro);
   return {
     data: $('data').value,
     horario: $('horario').value,
@@ -487,7 +511,7 @@ function validar(r){
   if (!r.horario) return 'Informe o horário.';
   if (!r.destino) return 'Informe o destino.';
   if (!r.passageiros.length) return 'Informe ao menos um roteiro e passageiro.';
-  if (r.passageiros.some(p => !p.bairro || !p.nome)) return 'Preencha bairro e nome em todos os roteiros.';
+  if (r.passageiros.some(p => !p.bairro)) return 'Preencha o lugar em todos os roteiros.';
   if (!(r.valor > 0)) return 'Informe o valor da corrida.';
   return null;
 }
@@ -520,7 +544,7 @@ function editar(id){
   setTipo(r.tipo);
   setSentido(r.sentido || 'Ida');
   $('pax').innerHTML = '';
-  (r.passageiros.length ? r.passageiros : [{bairro: '', nome: ''}]).forEach(p => addPaxRow(p.bairro, p.nome));
+  (r.passageiros.length ? r.passageiros : [{bairro: ''}]).forEach(p => addPaxRow(p.bairro));
   $('formTitulo').textContent = 'EDITAR CORRIDA';
   $('btnSalvar').textContent = 'Salvar alterações';
   $('btnCancelar').classList.remove('hide');
@@ -561,6 +585,142 @@ $('addPax').onclick = () => addPaxRow();
 document.querySelectorAll('#tipo button').forEach(b => b.onclick = () => setTipo(b.dataset.v));
 document.querySelectorAll('#sentido button').forEach(b => b.onclick = () => setSentido(b.dataset.v));
 
+/* ===== Rotas: cadastro de roteiros com links do Google Maps e Waze ===== */
+let rotas = [];
+let rotaEditId = null;
+const CIDADE_PADRAO = 'Salvador, BA';
+const numRota = nome => parseInt((String(nome).match(/(\d+)/) || [0, 0])[1], 10);
+const proximoNomeRota = () => 'ROTA ' + (rotas.reduce((m, r) => Math.max(m, numRota(r.nome)), 0) + 1);
+const linkWaze = (lugar, cidade) => 'https://waze.com/ul?q=' + encodeURIComponent(lugar + ', ' + cidade) + '&navigate=yes';
+function linkGoogle(paradas, cidade){
+  const pts = paradas.map(p => p + ', ' + cidade);
+  let url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(pts[pts.length - 1]);
+  if (pts.length > 1) url += '&waypoints=' + encodeURIComponent(pts.slice(0, -1).join('|'));
+  return url;
+}
+function textoRota(nome, paradas, cidade){
+  return nome + '\n' + paradas.join(' / ')
+    + '\n\nGoogle Maps (rota completa):\n' + linkGoogle(paradas, cidade)
+    + '\n\nWaze (por lugar):\n' + paradas.map(p => '• ' + p + ': ' + linkWaze(p, cidade)).join('\n');
+}
+function lerParadas(){ return [...document.querySelectorAll('.pl')].map(i => i.value.trim()).filter(Boolean); }
+function nomeRotaAtual(){
+  if (!rotaEditId) return proximoNomeRota();
+  const r = rotas.find(x => x.id === rotaEditId);
+  return r ? r.nome : proximoNomeRota();
+}
+function atualizaPreview(){
+  const paradas = lerParadas();
+  const cidade = $('rCidade').value.trim() || CIDADE_PADRAO;
+  if (!paradas.length) { $('previewRota').textContent = 'Adicione os lugares para ver a rota.'; return; }
+  $('previewRota').innerHTML = `<b>${esc(nomeRotaAtual())}</b><br>${esc(paradas.join(' / '))}<br><br>`
+    + `<a href="${linkGoogle(paradas, cidade)}" target="_blank" rel="noopener">Abrir rota completa no Google Maps</a><br>`
+    + paradas.map(p => `<a href="${linkWaze(p, cidade)}" target="_blank" rel="noopener">Waze: ${esc(p)}</a>`).join('<br>');
+}
+function addParadaInput(valor = ''){
+  const d = document.createElement('div');
+  d.className = 'pax';
+  d.innerHTML = `<button type="button" class="x" aria-label="Remover lugar">×</button>
+    <label>Lugar (bairro ou ponto)</label><input class="pl" maxlength="60" autocomplete="off">`;
+  const input = d.querySelector('.pl');
+  input.value = valor;
+  input.addEventListener('input', atualizaPreview);
+  d.querySelector('.x').onclick = () => { d.remove(); atualizaPreview(); };
+  $('paradas').appendChild(d);
+  atualizaPreview();
+}
+function limparRota(){
+  rotaEditId = null;
+  $('rotaTitulo').textContent = 'NOVA ROTA';
+  $('btnSalvarRota').textContent = 'Salvar rota';
+  $('btnCancelarRota').classList.add('hide');
+  if (!$('rCidade').value.trim()) $('rCidade').value = CIDADE_PADRAO;
+  $('paradas').innerHTML = '';
+  addParadaInput();
+}
+function editarRota(id){
+  const r = rotas.find(x => x.id === id);
+  if (!r) return;
+  rotaEditId = id;
+  $('rCidade').value = r.cidade || CIDADE_PADRAO;
+  $('paradas').innerHTML = '';
+  (r.paradas && r.paradas.length ? r.paradas : ['']).forEach(p => addParadaInput(p));
+  $('rotaTitulo').textContent = 'EDITAR ' + r.nome;
+  $('btnSalvarRota').textContent = 'Salvar alterações';
+  $('btnCancelarRota').classList.remove('hide');
+  atualizaPreview();
+  window.scrollTo(0, 0);
+}
+async function salvarRota(){
+  const paradas = lerParadas();
+  if (!paradas.length) return toast('Adicione ao menos um lugar');
+  const cidade = $('rCidade').value.trim() || CIDADE_PADRAO;
+  const agora = new Date().toISOString();
+  try {
+    if (rotaEditId) {
+      await fs.collection('rotas').doc(rotaEditId).update({paradas, cidade, alteradoEm: agora});
+    } else {
+      await fs.collection('rotas').add({
+        nome: proximoNomeRota(), paradas, cidade,
+        motoristaUid: perfil.uid, motoristaNome: perfil.nome,
+        criadoEm: agora, alteradoEm: agora
+      });
+    }
+  } catch (e) { return toast('Erro ao salvar: ' + e.message); }
+  toast('Rota salva');
+  limparRota();
+  await carregarRotas();
+}
+async function excluirRota(id){
+  if (!confirm('Excluir esta rota?')) return;
+  try { await fs.collection('rotas').doc(id).delete(); }
+  catch (e) { return toast('Erro: ' + e.message); }
+  if (rotaEditId === id) limparRota();
+  toast('Rota excluída');
+  await carregarRotas();
+}
+async function enviarRota(id){
+  const r = rotas.find(x => x.id === id);
+  if (!r) return;
+  const texto = textoRota(r.nome, r.paradas || [], r.cidade || CIDADE_PADRAO);
+  if (navigator.share) {
+    try { await navigator.share({title: r.nome, text: texto}); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(texto);
+    toast('Rota copiada. Cole no WhatsApp ou no e-mail.');
+  } catch (e) { toast('Não foi possível copiar'); }
+}
+function renderRotas(){
+  $('listaRotas').innerHTML = rotas.length ? rotas.map(r => `<div class="item">
+    <div style="flex:1;min-width:0">
+      <b>${esc(r.nome)}</b><br>
+      <small>${esc((r.paradas || []).join(' / '))}</small>
+    </div>
+    <div style="text-align:right;white-space:nowrap">
+      <button class="btn sec acao" type="button" data-rota-edit="${r.id}">EDITAR</button>
+      <button class="btn sec acao" type="button" data-rota-send="${r.id}">ENVIAR</button>
+      <button class="btn danger acao" type="button" data-rota-del="${r.id}">EXCLUIR</button>
+    </div>
+  </div>`).join('') : '<p class="muted">Nenhuma rota cadastrada.</p>';
+}
+async function carregarRotas(){
+  try {
+    const s = await fs.collection('rotas').where('motoristaUid', '==', perfil.uid).get();
+    rotas = s.docs.map(d => ({id: d.id, ...d.data()}));
+  } catch (e) { toast('Não foi possível carregar as rotas'); }
+  rotas.sort((a, b) => numRota(a.nome) - numRota(b.nome));
+  const lugares = [...new Set(rotas.flatMap(r => r.paradas || []))].sort();
+  $('lugares').innerHTML = lugares.map(l => `<option value="${esc(l)}">`).join('');
+  renderRotas();
+  atualizaPreview();
+}
+$('addParada').onclick = () => addParadaInput();
+$('btnSalvarRota').onclick = salvarRota;
+$('btnCancelarRota').onclick = () => { limparRota(); toast('Edição cancelada'); };
+$('rCidade').addEventListener('input', atualizaPreview);
+
 /* ===== Painel ===== */
 function initDatas(){
   per.de = hojeISO().slice(0, 8) + '01';
@@ -587,7 +747,7 @@ function filtrados(){
 }
 const itemCorrida = r => `<div class="item" data-edit="${r.id}">
   <div><b>${fmtData(r.data)} · ${esc(r.horario)} — ${esc(r.destino)}</b><br>
-  <small>${r.passageiros.map(p => esc(p.bairro) + ': ' + esc(p.nome)).join(' • ')}</small></div>
+  <small>${r.passageiros.map(p => esc(p.bairro)).join(' / ')}</small></div>
   <div style="text-align:right;white-space:nowrap"><b>${moeda(r.valor)}</b><br><span class="tag ${r.tipo === 'Extra' ? 'extra' : ''}">${r.tipo} · ${r.sentido || 'Ida'}</span></div>
 </div>`;
 
@@ -611,9 +771,9 @@ function openKpi(t){
   const f = filtrados();
   if (t === 'pax') {
     const itens = f.flatMap(r => r.passageiros.map(p => `<div class="item" data-edit="${r.id}">
-      <div><b>${esc(p.nome)}</b><br><small>${r.sentido === 'Volta' ? esc(r.destino) + ' → ' + esc(p.bairro) : esc(p.bairro) + ' → ' + esc(r.destino)}</small></div>
+      <div><b>${esc(p.bairro)}</b><br><small>${r.sentido === 'Volta' ? esc(r.destino) + ' → ' + esc(p.bairro) : esc(p.bairro) + ' → ' + esc(r.destino)}</small></div>
       <div style="text-align:right;white-space:nowrap"><small>${fmtData(r.data)}<br>${esc(r.horario)}</small></div></div>`));
-    abrirModal(`PASSAGEIROS (${itens.length})`, itens.join('') || '<p class="muted">Nenhum passageiro no período.</p>');
+    abrirModal(`ROTEIROS (${itens.length})`, itens.join('') || '<p class="muted">Nenhum roteiro no período.</p>');
     return;
   }
   const mapa = {
@@ -640,6 +800,12 @@ document.addEventListener('click', e => {
   if (ver) return verComo(ver.dataset.ver, ver.dataset.nome);
   const at = e.target.closest('[data-ativo]');
   if (at) return alternarAtivo(at.dataset.ativo);
+  const re = e.target.closest('[data-rota-edit]');
+  if (re) return editarRota(re.dataset.rotaEdit);
+  const rs = e.target.closest('[data-rota-send]');
+  if (rs) return enviarRota(rs.dataset.rotaSend);
+  const rd = e.target.closest('[data-rota-del]');
+  if (rd) return excluirRota(rd.dataset.rotaDel);
 });
 document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { per.tipo = b.dataset.p; renderPainel(); });
 $('dDe').onchange = () => { per.de = $('dDe').value; renderPainel(); };
