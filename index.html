@@ -111,8 +111,11 @@ input[type=password],input[type=email]{text-transform:none}
             <button type="button" data-v="Volta">Volta (empresa → bairros)</button>
           </div>
 
+          <label for="rotaSel">Rota (preenche empresa e roteiros)</label>
+          <select id="rotaSel"></select>
+
           <label for="destino" id="lblDestino">Destino (empresa)</label>
-          <input id="destino" maxlength="80" placeholder="Ex.: Fábrica X – Simões Filho">
+          <input id="destino" maxlength="80" placeholder="Ex.: Fábrica X – Simões Filho" list="lugares">
 
           <label>Roteiros / passageiros (até 6)</label>
           <div id="pax"></div>
@@ -151,12 +154,22 @@ input[type=password],input[type=email]{text-transform:none}
     <!-- ROTAS -->
     <section id="tab-rotas" class="hide">
       <div class="card">
+        <h3>LUGARES CADASTRADOS</h3>
+        <p class="muted">Cadastre antes as empresas e os bairros. Eles aparecem nas listas de DE e PARA.</p>
+        <label for="lNome">Nome do lugar</label>
+        <input id="lNome" maxlength="80" placeholder="Ex.: IPÊ (EMPRESA)">
+        <button type="button" class="btn sec" id="btnSalvarLugar">+ SALVAR LUGAR</button>
+        <div id="listaLugares" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
         <h3 id="rotaTitulo">NOVA ROTA</h3>
-        <label for="rCidade">Cidade ou região (ajuda o mapa a localizar os lugares)</label>
+        <label for="rCidade">Cidade ou região (ajuda o mapa)</label>
         <input id="rCidade" value="Salvador, BA" maxlength="60">
-        <label>Lugares da rota, na ordem</label>
-        <div id="paradas"></div>
-        <button type="button" class="btn sec" id="addParada">+ ADICIONAR LUGAR</button>
+        <label for="rDe">DE</label>
+        <select id="rDe"></select>
+        <label for="rParaSel">PARA (um ou mais lugares, na ordem)</label>
+        <select id="rParaSel"></select>
+        <div id="rParaChips" style="margin-top:8px"></div>
         <div class="card" style="margin:10px 0 0;background:#f9fafb;text-transform:none">
           <div id="previewRota" class="muted"></div>
         </div>
@@ -518,6 +531,7 @@ function validar(r){
 function limparForm(){
   editId = null;
   $('destino').value = '';
+  $('rotaSel').value = '';
   $('horario').value = agoraHHMM();
   setValor(VALOR_PADRAO);
   setTipo('Normal');
@@ -540,6 +554,7 @@ function editar(id){
   $('data').value = r.data;
   $('horario').value = r.horario;
   $('destino').value = r.destino;
+  $('rotaSel').value = '';
   setValor(r.valor);
   setTipo(r.tipo);
   setSentido(r.sentido || 'Ida');
@@ -585,83 +600,115 @@ $('addPax').onclick = () => addPaxRow();
 document.querySelectorAll('#tipo button').forEach(b => b.onclick = () => setTipo(b.dataset.v));
 document.querySelectorAll('#sentido button').forEach(b => b.onclick = () => setSentido(b.dataset.v));
 
-/* ===== Rotas: cadastro de roteiros com links do Google Maps e Waze ===== */
-let rotas = [];
+/* ===== Lugares e Rotas: cada rota tem DE (empresa) e PARA (roteiros) ===== */
+let lugaresCad = [];   // lugares cadastrados: {id, nome}
+let rotas = [];        // rotas: {id, nome, de, para: [], cidade}
 let rotaEditId = null;
+let rotaDe = '';
+let rotaPara = [];
 const CIDADE_PADRAO = 'Salvador, BA';
 const numRota = nome => parseInt((String(nome).match(/(\d+)/) || [0, 0])[1], 10);
 const proximoNomeRota = () => 'ROTA ' + (rotas.reduce((m, r) => Math.max(m, numRota(r.nome)), 0) + 1);
+const paraDaRota = r => (r.para || r.paradas || []);
+const nomeRotaAtual = () => {
+  const r = rotaEditId && rotas.find(x => x.id === rotaEditId);
+  return r ? r.nome : proximoNomeRota();
+};
 const linkWaze = (lugar, cidade) => 'https://waze.com/ul?q=' + encodeURIComponent(lugar + ', ' + cidade) + '&navigate=yes';
-function linkGoogle(paradas, cidade){
-  const pts = paradas.map(p => p + ', ' + cidade);
-  let url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(pts[pts.length - 1]);
+function linkGoogle(de, para, cidade){
+  const pts = para.map(p => p + ', ' + cidade);
+  let url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving'
+    + '&origin=' + encodeURIComponent(de + ', ' + cidade)
+    + '&destination=' + encodeURIComponent(pts[pts.length - 1]);
   if (pts.length > 1) url += '&waypoints=' + encodeURIComponent(pts.slice(0, -1).join('|'));
   return url;
 }
-function textoRota(nome, paradas, cidade){
-  return nome + '\n' + paradas.join(' / ')
-    + '\n\nGoogle Maps (rota completa):\n' + linkGoogle(paradas, cidade)
-    + '\n\nWaze (por lugar):\n' + paradas.map(p => '• ' + p + ': ' + linkWaze(p, cidade)).join('\n');
-}
-function lerParadas(){ return [...document.querySelectorAll('.pl')].map(i => i.value.trim()).filter(Boolean); }
-function nomeRotaAtual(){
-  if (!rotaEditId) return proximoNomeRota();
-  const r = rotas.find(x => x.id === rotaEditId);
-  return r ? r.nome : proximoNomeRota();
+function textoRota(r, cidade){
+  const para = paraDaRota(r);
+  return `${r.nome}\nDE: ${r.de}\nPARA: ${para.join(' / ')}`
+    + `\n\nGoogle Maps (rota completa):\n${linkGoogle(r.de, para, cidade)}`
+    + `\n\nWaze (por lugar):\n` + [r.de, ...para].map(p => '• ' + p + ': ' + linkWaze(p, cidade)).join('\n');
 }
 function atualizaPreview(){
-  const paradas = lerParadas();
   const cidade = $('rCidade').value.trim() || CIDADE_PADRAO;
-  if (!paradas.length) { $('previewRota').textContent = 'Adicione os lugares para ver a rota.'; return; }
-  $('previewRota').innerHTML = `<b>${esc(nomeRotaAtual())}</b><br>${esc(paradas.join(' / '))}<br><br>`
-    + `<a href="${linkGoogle(paradas, cidade)}" target="_blank" rel="noopener">Abrir rota completa no Google Maps</a><br>`
-    + paradas.map(p => `<a href="${linkWaze(p, cidade)}" target="_blank" rel="noopener">Waze: ${esc(p)}</a>`).join('<br>');
+  if (!rotaDe || !rotaPara.length) {
+    $('previewRota').textContent = 'Escolha o DE e adicione ao menos um lugar no PARA para ver a rota.';
+    return;
+  }
+  $('previewRota').innerHTML = `<b>${esc(nomeRotaAtual())}</b><br>DE: ${esc(rotaDe)}<br>PARA: ${esc(rotaPara.join(' / '))}<br><br>`
+    + `<a href="${linkGoogle(rotaDe, rotaPara, cidade)}" target="_blank" rel="noopener">Abrir rota completa no Google Maps</a><br>`
+    + [rotaDe, ...rotaPara].map(p => `<a href="${linkWaze(p, cidade)}" target="_blank" rel="noopener">Waze: ${esc(p)}</a>`).join('<br>');
 }
-function addParadaInput(valor = ''){
-  const d = document.createElement('div');
-  d.className = 'pax';
-  d.innerHTML = `<button type="button" class="x" aria-label="Remover lugar">×</button>
-    <label>Lugar (bairro ou ponto)</label><input class="pl" maxlength="60" autocomplete="off">`;
-  const input = d.querySelector('.pl');
-  input.value = valor;
-  input.addEventListener('input', atualizaPreview);
-  d.querySelector('.x').onclick = () => { d.remove(); atualizaPreview(); };
-  $('paradas').appendChild(d);
+function renderParaChips(){
+  $('rParaChips').innerHTML = rotaPara.length
+    ? rotaPara.map((p, i) => `<span class="tag" style="font-size:12px;padding:6px 10px;margin:0 6px 6px 0;display:inline-block">${i + 1}. ${esc(p)} <b data-para-rm="${i}" style="cursor:pointer;color:var(--err);margin-left:4px">×</b></span>`).join('')
+    : '<p class="muted">Nenhum lugar no PARA.</p>';
   atualizaPreview();
 }
+function preencherSelects(){
+  const opts = lugaresCad.map(l => `<option value="${esc(l.nome)}">${esc(l.nome)}</option>`).join('');
+  $('lugares').innerHTML = lugaresCad.map(l => `<option value="${esc(l.nome)}">`).join('');
+  $('rDe').innerHTML = '<option value="">— ESCOLHER LUGAR —</option>' + opts;
+  $('rDe').value = rotaDe;
+  $('rParaSel').innerHTML = '<option value="">+ ADICIONAR LUGAR AO PARA</option>' + opts;
+  $('rotaSel').innerHTML = '<option value="">— ESCOLHER ROTA —</option>'
+    + rotas.map(r => `<option value="${r.id}">${esc(r.nome)} · ${esc(r.de || '')}</option>`).join('');
+}
+function renderLugares(){
+  $('listaLugares').innerHTML = lugaresCad.length ? lugaresCad.map(l => `<div class="item">
+    <b>${esc(l.nome)}</b>
+    <button class="btn danger acao" type="button" data-lug-del="${l.id}">EXCLUIR</button>
+  </div>`).join('') : '<p class="muted">Nenhum lugar cadastrado.</p>';
+}
+function renderRotas(){
+  $('listaRotas').innerHTML = rotas.length ? rotas.map(r => `<div class="item">
+    <div style="flex:1;min-width:0">
+      <b>${esc(r.nome)}</b><br>
+      <small>DE: ${esc(r.de || '—')}</small><br>
+      <small>PARA: ${esc(paraDaRota(r).join(' / ') || '—')}</small>
+    </div>
+    <div style="text-align:right;white-space:nowrap">
+      <button class="btn sec acao" type="button" data-rota-edit="${r.id}">EDITAR</button>
+      <button class="btn sec acao" type="button" data-rota-send="${r.id}">ENVIAR</button>
+      <button class="btn danger acao" type="button" data-rota-del="${r.id}">EXCLUIR</button>
+    </div>
+  </div>`).join('') : '<p class="muted">Nenhuma rota cadastrada.</p>';
+}
 function limparRota(){
-  rotaEditId = null;
+  rotaEditId = null; rotaDe = ''; rotaPara = [];
   $('rotaTitulo').textContent = 'NOVA ROTA';
   $('btnSalvarRota').textContent = 'Salvar rota';
   $('btnCancelarRota').classList.add('hide');
   if (!$('rCidade').value.trim()) $('rCidade').value = CIDADE_PADRAO;
-  $('paradas').innerHTML = '';
-  addParadaInput();
+  $('rDe').value = '';
+  $('rParaSel').value = '';
+  renderParaChips();
 }
 function editarRota(id){
   const r = rotas.find(x => x.id === id);
   if (!r) return;
   rotaEditId = id;
+  rotaDe = r.de || '';
+  rotaPara = [...paraDaRota(r)];
   $('rCidade').value = r.cidade || CIDADE_PADRAO;
-  $('paradas').innerHTML = '';
-  (r.paradas && r.paradas.length ? r.paradas : ['']).forEach(p => addParadaInput(p));
+  $('rDe').value = rotaDe;
   $('rotaTitulo').textContent = 'EDITAR ' + r.nome;
   $('btnSalvarRota').textContent = 'Salvar alterações';
   $('btnCancelarRota').classList.remove('hide');
-  atualizaPreview();
+  renderParaChips();
   window.scrollTo(0, 0);
 }
 async function salvarRota(){
-  const paradas = lerParadas();
-  if (!paradas.length) return toast('Adicione ao menos um lugar');
+  if (!rotaDe) return toast('Escolha o lugar do DE');
+  if (!rotaPara.length) return toast('Adicione ao menos um lugar no PARA');
   const cidade = $('rCidade').value.trim() || CIDADE_PADRAO;
   const agora = new Date().toISOString();
   try {
     if (rotaEditId) {
-      await fs.collection('rotas').doc(rotaEditId).update({paradas, cidade, alteradoEm: agora});
+      await fs.collection('rotas').doc(rotaEditId).update({de: rotaDe, para: rotaPara, cidade, alteradoEm: agora});
     } else {
       await fs.collection('rotas').add({
-        nome: proximoNomeRota(), paradas, cidade,
+        nome: proximoNomeRota(), de: rotaDe, para: rotaPara, cidade,
         motoristaUid: perfil.uid, motoristaNome: perfil.nome,
         criadoEm: agora, alteradoEm: agora
       });
@@ -682,7 +729,7 @@ async function excluirRota(id){
 async function enviarRota(id){
   const r = rotas.find(x => x.id === id);
   if (!r) return;
-  const texto = textoRota(r.nome, r.paradas || [], r.cidade || CIDADE_PADRAO);
+  const texto = textoRota(r, r.cidade || CIDADE_PADRAO);
   if (navigator.share) {
     try { await navigator.share({title: r.nome, text: texto}); return; }
     catch (e) { if (e && e.name === 'AbortError') return; }
@@ -692,31 +739,59 @@ async function enviarRota(id){
     toast('Rota copiada. Cole no WhatsApp ou no e-mail.');
   } catch (e) { toast('Não foi possível copiar'); }
 }
-function renderRotas(){
-  $('listaRotas').innerHTML = rotas.length ? rotas.map(r => `<div class="item">
-    <div style="flex:1;min-width:0">
-      <b>${esc(r.nome)}</b><br>
-      <small>${esc((r.paradas || []).join(' / '))}</small>
-    </div>
-    <div style="text-align:right;white-space:nowrap">
-      <button class="btn sec acao" type="button" data-rota-edit="${r.id}">EDITAR</button>
-      <button class="btn sec acao" type="button" data-rota-send="${r.id}">ENVIAR</button>
-      <button class="btn danger acao" type="button" data-rota-del="${r.id}">EXCLUIR</button>
-    </div>
-  </div>`).join('') : '<p class="muted">Nenhuma rota cadastrada.</p>';
+async function salvarLugar(){
+  const nome = $('lNome').value.trim().toUpperCase();
+  if (!nome) return toast('Digite o nome do lugar');
+  if (lugaresCad.some(l => l.nome === nome)) return toast('Esse lugar já está cadastrado');
+  try {
+    await fs.collection('lugares').add({nome, motoristaUid: perfil.uid, motoristaNome: perfil.nome, criadoEm: new Date().toISOString()});
+  } catch (e) { return toast('Erro ao salvar: ' + e.message); }
+  $('lNome').value = '';
+  toast('Lugar salvo');
+  await carregarRotas();
+}
+async function excluirLugar(id){
+  if (!confirm('Excluir este lugar?')) return;
+  try { await fs.collection('lugares').doc(id).delete(); }
+  catch (e) { return toast('Erro: ' + e.message); }
+  toast('Lugar excluído');
+  await carregarRotas();
 }
 async function carregarRotas(){
   try {
-    const s = await fs.collection('rotas').where('motoristaUid', '==', perfil.uid).get();
-    rotas = s.docs.map(d => ({id: d.id, ...d.data()}));
-  } catch (e) { toast('Não foi possível carregar as rotas'); }
+    const [l, r] = await Promise.all([
+      fs.collection('lugares').where('motoristaUid', '==', perfil.uid).get(),
+      fs.collection('rotas').where('motoristaUid', '==', perfil.uid).get()
+    ]);
+    lugaresCad = l.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => a.nome.localeCompare(b.nome));
+    rotas = r.docs.map(d => ({id: d.id, ...d.data()}));
+  } catch (e) { toast('Não foi possível carregar lugares e rotas'); }
   rotas.sort((a, b) => numRota(a.nome) - numRota(b.nome));
-  const lugares = [...new Set(rotas.flatMap(r => r.paradas || []))].sort();
-  $('lugares').innerHTML = lugares.map(l => `<option value="${esc(l)}">`).join('');
+  preencherSelects();
+  renderLugares();
   renderRotas();
-  atualizaPreview();
+  renderParaChips();
 }
-$('addParada').onclick = () => addParadaInput();
+// Escolher uma rota no registro de corridas preenche empresa e roteiros
+$('rotaSel').onchange = () => {
+  const r = rotas.find(x => x.id === $('rotaSel').value);
+  if (!r) return;
+  $('destino').value = r.de || '';
+  $('pax').innerHTML = '';
+  paraDaRota(r).forEach(p => addPaxRow(p));
+  if (!paraDaRota(r).length) addPaxRow();
+  toast(r.nome + ' preenchida');
+};
+$('btnSalvarLugar').onclick = salvarLugar;
+$('rDe').onchange = () => { rotaDe = $('rDe').value; atualizaPreview(); };
+$('rParaSel').onchange = () => {
+  const v = $('rParaSel').value;
+  $('rParaSel').value = '';
+  if (!v) return;
+  if (rotaPara.includes(v)) return toast('Esse lugar já está no PARA');
+  rotaPara.push(v);
+  renderParaChips();
+};
 $('btnSalvarRota').onclick = salvarRota;
 $('btnCancelarRota').onclick = () => { limparRota(); toast('Edição cancelada'); };
 $('rCidade').addEventListener('input', atualizaPreview);
@@ -806,6 +881,10 @@ document.addEventListener('click', e => {
   if (rs) return enviarRota(rs.dataset.rotaSend);
   const rd = e.target.closest('[data-rota-del]');
   if (rd) return excluirRota(rd.dataset.rotaDel);
+  const ld = e.target.closest('[data-lug-del]');
+  if (ld) return excluirLugar(ld.dataset.lugDel);
+  const pr = e.target.closest('[data-para-rm]');
+  if (pr) { rotaPara.splice(Number(pr.dataset.paraRm), 1); return renderParaChips(); }
 });
 document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { per.tipo = b.dataset.p; renderPainel(); });
 $('dDe').onchange = () => { per.de = $('dDe').value; renderPainel(); };
