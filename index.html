@@ -62,10 +62,56 @@ input[type=password],input[type=email]{text-transform:none}
 .acao{width:auto;margin:0;padding:6px 10px;font-size:12px}
 input[type=checkbox]{width:auto;margin:0 6px 0 0}
 .chk{display:flex;align-items:center;font-size:12px;color:var(--err);margin-top:6px;cursor:pointer}
+
+/* ===== Visual moderno ===== */
+:root{--pri:#1e3a5f;--pri2:#2563eb;--bg:#eef2f7;--mut:#64748b;--line:#e2e8f0}
+body{background:linear-gradient(180deg,#dfe8f5 0%,#f4f6fb 320px) no-repeat,#f4f6fb;min-height:100vh}
+header{background:linear-gradient(135deg,#1e3a5f 0%,#2b5590 100%);box-shadow:0 6px 20px rgba(30,58,95,.28);padding:14px 18px}
+header h1{font-size:15px;letter-spacing:.6px}
+nav{background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:0;box-shadow:0 -6px 24px rgba(15,23,42,.08);padding:6px 4px;max-width:640px;margin:0 auto;border-radius:18px 18px 0 0}
+nav button{border-radius:12px;margin:2px;font-size:11px;transition:background .2s,color .2s}
+nav button.on{color:var(--pri);background:#e6eefb}
+main{padding:14px 12px}
+.card{border-radius:18px;border:1px solid rgba(226,232,240,.9);box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 28px rgba(15,23,42,.06);padding:18px;margin-bottom:14px}
+h3{font-size:14px;letter-spacing:.3px;color:var(--pri)}
+input,select{border-radius:12px;border:1px solid #cbd5e1;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus{outline:none;border-color:var(--pri2);box-shadow:0 0 0 4px rgba(37,99,235,.15)}
+.btn{border-radius:14px;background:linear-gradient(135deg,#1e3a5f,#2b5590);box-shadow:0 8px 18px rgba(30,58,95,.25);transition:transform .15s,box-shadow .2s}
+.btn:active{transform:scale(.98)}
+.btn.sec{background:#f1f5f9;color:var(--txt);box-shadow:none;border:1px solid #e2e8f0}
+.btn.danger{background:linear-gradient(135deg,#dc2626,#ef4444);box-shadow:0 8px 18px rgba(220,38,38,.22)}
+.acao{border-radius:10px}
+.seg{border-radius:14px;overflow:hidden;background:#f1f5f9;border:0;padding:4px;gap:4px}
+.seg button{border-radius:10px;background:transparent}
+.seg button.on{background:var(--pri);color:#fff;box-shadow:0 4px 10px rgba(30,58,95,.25)}
+.chips button{border-radius:999px;border:0;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.08);padding:8px 14px}
+.chips button.on{background:linear-gradient(135deg,#1e3a5f,#2563eb);box-shadow:0 6px 14px rgba(37,99,235,.3)}
+.kpi{position:relative;overflow:hidden;border-radius:18px;padding:16px 16px 16px 20px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 26px rgba(15,23,42,.06);transition:transform .15s,box-shadow .2s}
+.kpi:hover{box-shadow:0 14px 32px rgba(15,23,42,.12)}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(#2563eb,#1e3a5f)}
+.kpi[data-kpi=valor]::before{background:linear-gradient(#22c55e,#15803d)}
+.kpi[data-kpi=normal]::before{background:linear-gradient(#06b6d4,#0e7490)}
+.kpi[data-kpi=extra]::before{background:linear-gradient(#fbbf24,#d97706)}
+.kpi .n{font-size:24px;letter-spacing:-.3px}
+.kpi .l{font-size:11px;letter-spacing:.4px}
+.kpi.big{background:linear-gradient(135deg,#1e3a5f 0%,#2563eb 100%);color:#fff}
+.kpi.big::before{display:none}
+.kpi.big .n,.kpi.big .l{color:#fff}
+.item{padding:12px 6px;border-bottom:1px solid #eef2f7;border-radius:10px;transition:background .15s}
+.item:hover{background:#f8fafc}
+.tag{border-radius:999px;background:#e2e8f0;padding:3px 10px;font-weight:600}
+.tag.extra{background:#fde68a}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chart-card{padding:16px}
+.chart-box{position:relative;height:240px;margin-top:6px}
+.chart-box.sm{height:230px}
+@media (max-width:560px){.grid2{grid-template-columns:1fr}}
+.sheet{border-radius:24px 24px 0 0}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
@@ -107,11 +153,6 @@ input[type=checkbox]{width:auto;margin:0 6px 0 0}
             <div><label for="horario">Horário</label><input type="time" id="horario" required></div>
           </div>
 
-          <label>Sentido da viagem</label>
-          <div class="seg" id="sentido">
-            <button type="button" data-v="Ida" class="on">Ida (bairros → empresa)</button>
-            <button type="button" data-v="Volta">Volta (empresa → bairros)</button>
-          </div>
 
           <label for="rotaSel">Rota (preenche empresa e roteiros)</label>
           <select id="rotaSel"></select>
@@ -216,6 +257,24 @@ input[type=checkbox]{width:auto;margin:0 6px 0 0}
         <button class="kpi" data-kpi="normal"><div class="n" id="kNormal">0</div><div class="l">Normal · <span id="vNormal">R$ 0,00</span></div></button>
         <button class="kpi" data-kpi="extra"><div class="n" id="kExtra">0</div><div class="l">Extra · <span id="vExtra">R$ 0,00</span></div></button>
         <button class="kpi big" data-kpi="pax"><div class="n" id="kPax">0</div><div class="l">Roteiros atendidos</div></button>
+      </div>
+
+      <div class="card chart-card">
+        <h3>Valor por dia</h3>
+        <p class="muted">Toque em uma barra para ver as corridas daquele dia.</p>
+        <div class="chart-box"><canvas id="chDia"></canvas></div>
+      </div>
+      <div class="grid2">
+        <div class="card chart-card">
+          <h3>Normal × Extra</h3>
+          <p class="muted">Toque em uma fatia.</p>
+          <div class="chart-box sm"><canvas id="chTipo"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Roteiros mais atendidos</h3>
+          <p class="muted">Toque em uma barra.</p>
+          <div class="chart-box sm"><canvas id="chRot"></canvas></div>
+        </div>
       </div>
 
       <h3 style="margin:18px 4px 8px">Corridas do período</h3>
@@ -984,6 +1043,75 @@ function renderPainel(){
   document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.p === per.tipo));
   $('customBox').classList.toggle('hide', per.tipo !== 'custom');
   $('listaPainel').innerHTML = f.length ? f.map(itemCorrida).join('') : '<p class="muted">Nenhuma corrida no período.</p>';
+  renderGraficos(f);
+}
+/* ===== Gráficos do painel (Chart.js). Cada barra e fatia abre os registros ===== */
+let charts = {};
+function abrirDia(dia){
+  const lista = filtrados().filter(r => r.data === dia);
+  abrirModal(`CORRIDAS DE ${fmtData(dia)} — ${lista.length} · ${moeda(somaValor(lista))}`,
+    lista.map(itemCorrida).join('') || '<p class="muted">Nenhuma corrida.</p>');
+}
+function abrirRoteiro(nome){
+  const lista = filtrados().filter(r => r.passageiros.some(p => p.bairro === nome && !p.naoCompareceu));
+  abrirModal(`ROTEIRO ${nome} — ${lista.length} CORRIDAS`,
+    lista.map(itemCorrida).join('') || '<p class="muted">Nenhuma corrida.</p>');
+}
+function renderGraficos(f){
+  if (!window.Chart) return;
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  Chart.defaults.color = '#64748b';
+  Object.values(charts).forEach(c => c.destroy());
+  charts = {};
+  const base = {responsive: true, maintainAspectRatio: false, animation: {duration: 500}};
+
+  // Valor por dia
+  const porDia = {};
+  f.forEach(r => { porDia[r.data] = (porDia[r.data] || 0) + Number(r.valor); });
+  const dias = Object.keys(porDia).sort();
+  charts.dia = new Chart($('chDia'), {
+    type: 'bar',
+    data: {labels: dias.map(d => fmtData(d).slice(0, 5)), datasets: [{
+      label: 'Valor', data: dias.map(d => porDia[d]),
+      backgroundColor: 'rgba(37,99,235,.85)', hoverBackgroundColor: '#1e3a5f',
+      borderRadius: 10, maxBarThickness: 38
+    }]},
+    options: {...base,
+      plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => moeda(c.parsed.y)}}},
+      scales: {y: {beginAtZero: true, grid: {color: '#eef2f7'}, ticks: {callback: v => 'R$ ' + v}}, x: {grid: {display: false}}},
+      onClick: (e, els) => { if (els.length) abrirDia(dias[els[0].index]); }
+    }
+  });
+
+  // Normal x Extra
+  const norm = f.filter(r => r.tipo === 'Normal').length;
+  const ext = f.filter(r => r.tipo === 'Extra').length;
+  charts.tipo = new Chart($('chTipo'), {
+    type: 'doughnut',
+    data: {labels: ['Normal', 'Extra'], datasets: [{
+      data: [norm, ext], backgroundColor: ['#2563eb', '#f59e0b'], borderWidth: 0, hoverOffset: 10
+    }]},
+    options: {...base, cutout: '68%',
+      plugins: {legend: {position: 'bottom'}},
+      onClick: (e, els) => { if (els.length) openKpi(els[0].index === 0 ? 'normal' : 'extra'); }
+    }
+  });
+
+  // Roteiros mais atendidos (não conta quem não compareceu)
+  const cont = {};
+  f.forEach(r => r.passageiros.forEach(p => { if (!p.naoCompareceu && p.bairro) cont[p.bairro] = (cont[p.bairro] || 0) + 1; }));
+  const top = Object.entries(cont).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  charts.rot = new Chart($('chRot'), {
+    type: 'bar',
+    data: {labels: top.map(t => t[0]), datasets: [{
+      data: top.map(t => t[1]), backgroundColor: 'rgba(6,182,212,.85)', borderRadius: 10, maxBarThickness: 22
+    }]},
+    options: {...base, indexAxis: 'y',
+      plugins: {legend: {display: false}},
+      scales: {x: {beginAtZero: true, ticks: {precision: 0}, grid: {color: '#eef2f7'}}, y: {grid: {display: false}}},
+      onClick: (e, els) => { if (els.length) abrirRoteiro(top[els[0].index][0]); }
+    }
+  });
 }
 function openKpi(t){
   const f = filtrados();
