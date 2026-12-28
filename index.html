@@ -362,7 +362,14 @@ $('btnEsqueci').onclick = async () => {
     await auth.sendPasswordResetEmail(v);
     $('lMsg').textContent = 'Se o e-mail estiver cadastrado, você vai receber o link para criar uma nova senha. Verifique também a caixa de spam.';
   } catch (e) {
-    $('lMsg').textContent = 'Não foi possível enviar agora. Tente de novo mais tarde.';
+    const motivo = {
+      'auth/too-many-requests': 'Muitas tentativas seguidas. Espere alguns minutos.',
+      'auth/invalid-email': 'E-mail inválido.',
+      'auth/network-request-failed': 'Sem conexão com a internet.',
+      'auth/user-not-found': 'Não há conta cadastrada com este e-mail.',
+      'auth/unauthorized-continue-uri': 'Domínio do site não autorizado no Firebase.'
+    }[e.code] || ('Erro: ' + (e.code || e.message));
+    $('lMsg').textContent = motivo;
   }
 };
 $('lSenha').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
