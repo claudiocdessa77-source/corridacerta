@@ -155,18 +155,20 @@ input[type=password],input[type=email]{text-transform:none}
     <section id="tab-rotas" class="hide">
       <div class="card">
         <h3>LUGARES / PESSOAS</h3>
-        <p class="muted">Cadastre empresas, pessoas e pontos com o endereço. Eles aparecem nas listas de DE e PARA.</p>
-        <label for="lNome">Lugar / pessoa</label>
-        <input id="lNome" maxlength="80" placeholder="Ex.: IPÊ (EMPRESA)">
+        <p class="muted">Preencha só LUGAR ou só PESSOA. O código sai sozinho: VAI para lugar (empresa) e VEM para pessoa.</p>
+        <label for="lLugar">Lugar (empresa)</label>
+        <input id="lLugar" maxlength="80" placeholder="Ex.: IPÊ" autocomplete="off">
+        <label for="lPessoa">Pessoa</label>
+        <input id="lPessoa" maxlength="80" placeholder="Ex.: JOÃO DA SILVA" autocomplete="off">
         <label for="lEnd">Endereço</label>
-        <input id="lEnd" maxlength="160" placeholder="Ex.: AVENIDA DO MATATU, 72, MATATU, SALVADOR - BA">
+        <input id="lEnd" maxlength="160" placeholder="Ex.: AVENIDA DO MATATU, 72, MATATU, SALVADOR - BA" autocomplete="off">
         <button type="button" class="btn sec" id="btnSalvarLugar">+ SALVAR LUGAR</button>
         <button type="button" class="btn sec" id="btnVerLugares">VER / EXCLUIR LUGARES</button>
       </div>
       <div class="card">
         <h3 id="rotaTitulo">CRIAR MELHOR ROTA</h3>
         <label for="rCodigo">Código da rota (sugerido, pode alterar)</label>
-        <input id="rCodigo" maxlength="80" placeholder="Será sugerido ao escolher DE e PARA">
+        <input id="rCodigo" maxlength="80" placeholder="Será sugerido ao escolher DE e PARA" autocomplete="off">
         <label for="rCidade">Cidade ou região (ajuda o mapa)</label>
         <input id="rCidade" value="Salvador, BA" maxlength="60">
         <label for="rDeSel">DE (um ou mais)</label>
@@ -606,25 +608,32 @@ document.querySelectorAll('#tipo button').forEach(b => b.onclick = () => setTipo
 document.querySelectorAll('#sentido button').forEach(b => b.onclick = () => setSentido(b.dataset.v));
 
 /* ===== Lugares e Rotas: cada rota tem vários DE e vários PARA ===== */
-let lugaresCad = [];   // lugares/pessoas: {id, nome, endereco}
-let rotas = [];        // rotas: {id, nome, de: [], para: [], cidade}
+let lugaresCad = [];   // {id, nome, tipo: 'VAI'|'VEM', codigo, endereco}
+let rotas = [];        // {id, nome, de: [codigos], para: [codigos], cidade}
 let rotaEditId = null;
-let multi = {de: [], para: []};
+let multi = {de: [], para: []};   // códigos escolhidos
 let codigoEditado = false;
 const CIDADE_PADRAO = 'Salvador, BA';
 const numRota = nome => parseInt((String(nome).match(/(\d+)/) || [0, 0])[1], 10);
 const proximoNumeroRota = () => rotas.reduce((m, r) => Math.max(m, numRota(r.nome)), 0) + 1;
 const listaDe = r => Array.isArray(r.de) ? r.de : (r.de ? [r.de] : []);
 const listaPara = r => Array.isArray(r.para) ? r.para : (r.paradas || []);
-const semAcento = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const abrev = s => (semAcento(s).toUpperCase().split(/[\s(]+/).filter(Boolean)[0] || '').slice(0, 10);
 const nomeTxt = tp => tp === 'de' ? 'DE' : 'PARA';
-// Endereço cadastrado do lugar; se não houver, usa o nome com a cidade
-function consulta(nome, cidade){
-  const l = lugaresCad.find(x => x.nome === nome);
-  return l && l.endereco ? l.endereco : nome + ', ' + cidade;
+const chaveDe = l => l.codigo || l.nome;
+const achar = k => lugaresCad.find(x => chaveDe(x) === k || x.nome === k);
+const nomeDe = k => { const l = achar(k); return l ? l.nome : k; };
+const rotulo = k => { const l = achar(k); return l && l.codigo ? `${l.codigo} · ${l.nome}` : (l ? l.nome : k); };
+// VAI0001 para lugar, VEM0001 para pessoa, sequência pelos cadastros existentes
+function proximoCodigo(tipo){
+  const nums = lugaresCad.filter(l => l.tipo === tipo).map(l => parseInt(String(l.codigo || '').slice(3), 10) || 0);
+  return tipo + String(Math.max(0, ...nums) + 1).padStart(4, '0');
 }
-const linkWaze = (nome, cidade) => 'https://waze.com/ul?q=' + encodeURIComponent(consulta(nome, cidade)) + '&navigate=yes';
+// Endereço cadastrado; se não houver, usa o nome com a cidade
+function consulta(k, cidade){
+  const l = achar(k);
+  return l && l.endereco ? l.endereco : nomeDe(k) + ', ' + cidade;
+}
+const linkWaze = (k, cidade) => 'https://waze.com/ul?q=' + encodeURIComponent(consulta(k, cidade)) + '&navigate=yes';
 // Melhor rota: com um único DE, o Google Maps reordena as paradas (optimize:true)
 function linkGoogle(de, para, cidade){
   const orig = de.map(p => consulta(p, cidade));
@@ -641,20 +650,20 @@ function linkGoogle(de, para, cidade){
 }
 function textoRota(r, cidade){
   const de = listaDe(r), para = listaPara(r);
-  return `${r.nome}\nDE: ${de.join(' / ')}\nPARA: ${para.join(' / ')}`
+  return `${r.nome}\nDE: ${de.map(rotulo).join(' / ')}\nPARA: ${para.map(rotulo).join(' / ')}`
     + `\n\nGoogle Maps (melhor rota):\n${linkGoogle(de, para, cidade)}`
-    + `\n\nWaze (por lugar):\n` + [...de, ...para].map(p => '• ' + p + ': ' + linkWaze(p, cidade)).join('\n');
+    + `\n\nWaze (por lugar):\n` + [...de, ...para].map(p => '• ' + rotulo(p) + ': ' + linkWaze(p, cidade)).join('\n');
 }
 function htmlRota(r, cidade){
   const de = listaDe(r), para = listaPara(r);
-  const itens = [...de, ...para].map(p => `<li><b>${esc(p)}</b><br><small>${esc(consulta(p, cidade))}</small><br>`
+  const itens = [...de, ...para].map(p => `<li><b>${esc(rotulo(p))}</b><br><small>${esc(consulta(p, cidade))}</small><br>`
     + `<a href="${linkWaze(p, cidade)}">Abrir no Waze</a></li>`).join('');
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">`
     + `<meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.nome)}</title>`
     + `<style>body{font-family:system-ui,sans-serif;padding:16px;max-width:640px;margin:auto;color:#111}`
     + `a.btn{display:block;background:#1e3a5f;color:#fff;padding:12px;border-radius:10px;text-align:center;text-decoration:none;margin:12px 0}li{margin-bottom:12px}</style>`
     + `</head><body><h2>${esc(r.nome)}</h2>`
-    + `<p><b>DE:</b> ${esc(de.join(' / '))}<br><b>PARA:</b> ${esc(para.join(' / '))}</p>`
+    + `<p><b>DE:</b> ${esc(de.map(rotulo).join(' / '))}<br><b>PARA:</b> ${esc(para.map(rotulo).join(' / '))}</p>`
     + `<a class="btn" href="${linkGoogle(de, para, cidade)}">Abrir melhor rota no Google Maps</a>`
     + `<h3>Waze (um destino por vez)</h3><ul>${itens}</ul></body></html>`;
 }
@@ -672,15 +681,15 @@ function atualizaPreview(){
     return;
   }
   const nome = $('rCodigo').value.trim() || 'ROTA';
-  $('previewRota').innerHTML = `<b>${esc(nome)}</b><br>DE: ${esc(multi.de.join(' / '))}<br>PARA: ${esc(multi.para.join(' / '))}<br><br>`
+  $('previewRota').innerHTML = `<b>${esc(nome)}</b><br>DE: ${esc(multi.de.map(rotulo).join(' / '))}<br>PARA: ${esc(multi.para.map(rotulo).join(' / '))}<br><br>`
     + `<a href="${linkGoogle(multi.de, multi.para, cidade)}" target="_blank" rel="noopener">Abrir melhor rota no Google Maps</a><br>`
-    + [...multi.de, ...multi.para].map(p => `<a href="${linkWaze(p, cidade)}" target="_blank" rel="noopener">Waze: ${esc(p)}</a>`).join('<br>');
+    + [...multi.de, ...multi.para].map(p => `<a href="${linkWaze(p, cidade)}" target="_blank" rel="noopener">Waze: ${esc(rotulo(p))}</a>`).join('<br>');
 }
-// Código sugestivo: ROTA 1 · IPE > SAO CRISTOVAO +2
+// Código sugestivo: ROTA 1 · VAI0001 > VEM0002 +1
 function codigoSugerido(){
   if (!multi.de.length || !multi.para.length) return '';
   const n = rotaEditId ? numRota((rotas.find(x => x.id === rotaEditId) || {}).nome) : proximoNumeroRota();
-  return `ROTA ${n} · ${abrev(multi.de[0])} > ${abrev(multi.para[0])}` + (multi.para.length > 1 ? ` +${multi.para.length - 1}` : '');
+  return `ROTA ${n} · ${multi.de[0]} > ${multi.para[0]}` + (multi.para.length > 1 ? ` +${multi.para.length - 1}` : '');
 }
 function atualizaCodigo(){
   if (codigoEditado) return;
@@ -689,7 +698,7 @@ function atualizaCodigo(){
 function renderMulti(tp){
   const lista = multi[tp];
   $(tp === 'de' ? 'rDeChips' : 'rParaChips').innerHTML = lista.length
-    ? lista.map((p, i) => `<span class="tag" style="font-size:12px;padding:6px 10px;margin:0 6px 6px 0;display:inline-block">${i + 1}. ${esc(p)} <b data-multi-rm="${tp}|${i}" style="cursor:pointer;color:var(--err);margin-left:4px">×</b></span>`).join('')
+    ? lista.map((p, i) => `<span class="tag" style="font-size:12px;padding:6px 10px;margin:0 6px 6px 0;display:inline-block">${i + 1}. ${esc(rotulo(p))} <b data-multi-rm="${tp}|${i}" style="cursor:pointer;color:var(--err);margin-left:4px">×</b></span>`).join('')
     : `<p class="muted">Nenhum lugar em ${nomeTxt(tp)}.</p>`;
   atualizaCodigo();
   atualizaPreview();
@@ -702,19 +711,19 @@ function adicionarMulti(tp, v){
   renderMulti(tp);
 }
 function preencherSelects(){
-  const opts = lugaresCad.map(l => `<option value="${esc(l.nome)}">${esc(l.nome)}</option>`).join('');
+  const opts = lugaresCad.map(l => `<option value="${esc(chaveDe(l))}">${esc(rotulo(chaveDe(l)))}</option>`).join('');
   $('lugares').innerHTML = lugaresCad.map(l => `<option value="${esc(l.nome)}">`).join('');
   $('rDeSel').innerHTML = '<option value="">+ ADICIONAR LUGAR AO DE</option>' + opts;
   $('rParaSel').innerHTML = '<option value="">+ ADICIONAR LUGAR AO PARA</option>' + opts;
   $('rotaSel').innerHTML = '<option value="">— ESCOLHER ROTA —</option>'
-    + rotas.map(r => `<option value="${r.id}">${esc(r.nome)} · ${esc(listaDe(r).join(' / '))}</option>`).join('');
+    + rotas.map(r => `<option value="${r.id}">${esc(r.nome)} · ${esc(listaDe(r).map(nomeDe).join(' / '))}</option>`).join('');
 }
 function renderRotas(){
   $('listaRotas').innerHTML = rotas.length ? rotas.map(r => `<div class="item">
     <div style="flex:1;min-width:0">
       <b>${esc(r.nome)}</b><br>
-      <small>DE: ${esc(listaDe(r).join(' / ') || '—')}</small><br>
-      <small>PARA: ${esc(listaPara(r).join(' / ') || '—')}</small>
+      <small>DE: ${esc(listaDe(r).map(rotulo).join(' / ') || '—')}</small><br>
+      <small>PARA: ${esc(listaPara(r).map(rotulo).join(' / ') || '—')}</small>
     </div>
     <div style="text-align:right;white-space:nowrap">
       <button class="btn sec acao" type="button" data-rota-edit="${r.id}">EDITAR</button>
@@ -789,32 +798,39 @@ async function enviarRota(id){
     toast('Rota copiada. Cole no WhatsApp ou no e-mail.');
   } catch (e) { toast('Não foi possível copiar'); }
 }
+// Cada cadastro é LUGAR (VAI) ou PESSOA (VEM), nunca os dois
 async function salvarLugar(){
-  const nome = $('lNome').value.trim().toUpperCase();
+  const lugar = $('lLugar').value.trim().toUpperCase();
+  const pessoa = $('lPessoa').value.trim().toUpperCase();
   const endereco = $('lEnd').value.trim().toUpperCase();
-  if (!nome) return toast('Digite o lugar ou a pessoa');
+  if (lugar && pessoa) return toast('Preencha só LUGAR ou só PESSOA');
+  if (!lugar && !pessoa) return toast('Preencha o LUGAR ou a PESSOA');
   if (!endereco) return toast('Digite o endereço');
-  if (lugaresCad.some(l => l.nome === nome)) return toast('Esse lugar já está cadastrado');
+  const nome = lugar || pessoa;
+  const tipo = lugar ? 'VAI' : 'VEM';
+  if (lugaresCad.some(l => l.nome === nome)) return toast('Esse cadastro já existe');
+  const codigo = proximoCodigo(tipo);
   try {
-    await fs.collection('lugares').add({nome, endereco, motoristaUid: perfil.uid, motoristaNome: perfil.nome, criadoEm: new Date().toISOString()});
+    await fs.collection('lugares').add({nome, tipo, codigo, endereco, motoristaUid: perfil.uid, motoristaNome: perfil.nome, criadoEm: new Date().toISOString()});
   } catch (e) { return toast('Erro ao salvar: ' + e.message); }
-  $('lNome').value = '';
+  $('lLugar').value = '';
+  $('lPessoa').value = '';
   $('lEnd').value = '';
-  toast('Lugar salvo');
+  toast('Cadastrado: ' + codigo);
   await carregarRotas();
 }
 function abrirLugares(){
   const html = lugaresCad.length
-    ? lugaresCad.map(l => `<div class="item"><div style="flex:1;min-width:0"><b>${esc(l.nome)}</b><br><small>${esc(l.endereco || '')}</small></div>`
+    ? lugaresCad.map(l => `<div class="item"><div style="flex:1;min-width:0"><b>${esc(l.codigo || '')} · ${esc(l.nome)}</b><br><small>${esc(l.endereco || '')}</small></div>`
       + `<button class="btn danger acao" type="button" data-lug-del="${l.id}">EXCLUIR</button></div>`).join('')
-    : '<p class="muted">Nenhum lugar cadastrado.</p>';
-  abrirModal('LUGARES CADASTRADOS (' + lugaresCad.length + ')', html);
+    : '<p class="muted">Nenhum cadastro.</p>';
+  abrirModal('CADASTROS (' + lugaresCad.length + ')', html);
 }
 async function excluirLugar(id){
-  if (!confirm('Excluir este lugar?')) return;
+  if (!confirm('Excluir este cadastro?')) return;
   try { await fs.collection('lugares').doc(id).delete(); }
   catch (e) { return toast('Erro: ' + e.message); }
-  toast('Lugar excluído');
+  toast('Cadastro excluído');
   await carregarRotas();
   if ($('modal').classList.contains('show')) abrirLugares();
 }
@@ -825,8 +841,14 @@ async function carregarRotas(){
       fs.collection('rotas').where('motoristaUid', '==', perfil.uid).get()
     ]);
     lugaresCad = l.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => a.nome.localeCompare(b.nome));
+    // Cadastros feitos antes do código recebem VAI automaticamente
+    for (const x of lugaresCad.filter(x => !x.codigo)) {
+      x.tipo = 'VAI';
+      x.codigo = proximoCodigo('VAI');
+      await fs.collection('lugares').doc(x.id).update({tipo: x.tipo, codigo: x.codigo}).catch(() => {});
+    }
     rotas = r.docs.map(d => ({id: d.id, ...d.data()}));
-  } catch (e) { toast('Não foi possível carregar lugares e rotas'); }
+  } catch (e) { toast('Não foi possível carregar cadastros e rotas'); }
   rotas.sort((a, b) => numRota(a.nome) - numRota(b.nome));
   preencherSelects();
   renderRotas();
@@ -836,9 +858,9 @@ async function carregarRotas(){
 $('rotaSel').onchange = () => {
   const r = rotas.find(x => x.id === $('rotaSel').value);
   if (!r) return;
-  $('destino').value = listaDe(r).join(' / ');
+  $('destino').value = listaDe(r).map(nomeDe).join(' / ');
   $('pax').innerHTML = '';
-  const para = listaPara(r);
+  const para = listaPara(r).map(nomeDe);
   (para.length ? para : ['']).forEach(p => addPaxRow(p));
   toast(r.nome + ' preenchida');
 };
