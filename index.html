@@ -1098,11 +1098,21 @@ function filtrados(){
     .filter(r => r.data >= a && r.data <= b)
     .sort((x, y) => (y.data + y.horario).localeCompare(x.data + x.horario));
 }
-const itemCorrida = r => `<div class="item" data-edit="${r.id}">
-  <div><b>${fmtData(r.data)} · ${esc(r.horario)} — ${esc(r.destino)}</b><br>
+const itemCorrida = r => `<div class="item">
+  <div data-edit="${r.id}" style="flex:1;min-width:0;cursor:pointer"><b>${fmtData(r.data)} · ${esc(r.horario)} — ${esc(r.destino)}</b><br>
   <small>${r.passageiros.map(p => esc(p.bairro) + (p.naoCompareceu ? ' (NÃO COMPARECEU)' : '')).join(' / ')}</small></div>
-  <div style="text-align:right;white-space:nowrap"><b>${moeda(r.valor)}</b><br><span class="tag ${r.tipo === 'Extra' ? 'extra' : ''}">${r.tipo} · ${r.sentido || 'Ida'}</span></div>
+  <div style="text-align:right;white-space:nowrap"><b>${moeda(r.valor)}</b><br><span class="tag ${r.tipo === 'Extra' ? 'extra' : ''}">${r.tipo} · ${r.sentido || 'Ida'}</span>
+  <div style="margin-top:6px"><button class="btn sec acao" type="button" data-corr-edit="${r.id}">EDITAR</button> <button class="btn danger acao" type="button" data-corr-del="${r.id}">EXCLUIR</button></div></div>
 </div>`;
+async function excluirCorridaPorId(id){
+  if (!confirm('Excluir esta corrida? Não poderá ser desfeito.')) return;
+  try { await fs.collection('corridas').doc(id).delete(); }
+  catch (err) { return toast('Erro ao excluir: ' + err.message); }
+  toast('Corrida excluída');
+  if ($('modal').classList.contains('show')) fecharModal();
+  await recarregar();
+  if (isAdmin()) carregarAdmin();
+}
 
 function renderPainel(){
   const f = filtrados();
@@ -1216,6 +1226,10 @@ $('modal').addEventListener('click', e => { if (e.target.id === 'modal') fecharM
 document.addEventListener('click', e => {
   const k = e.target.closest('[data-kpi]');
   if (k) return openKpi(k.dataset.kpi);
+  const ce = e.target.closest('[data-corr-edit]');
+  if (ce) return editar(ce.dataset.corrEdit);
+  const cd = e.target.closest('[data-corr-del]');
+  if (cd) return excluirCorridaPorId(cd.dataset.corrDel);
   const ed = e.target.closest('[data-edit]');
   if (ed) return editar(ed.dataset.edit);
   const ver = e.target.closest('[data-ver]');
