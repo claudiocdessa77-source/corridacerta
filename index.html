@@ -216,7 +216,7 @@ input:focus,select:focus{outline:none;border-color:var(--pri2);box-shadow:0 0 0 
         <input id="lCidade" maxlength="60" value="SALVADOR - BA" autocomplete="off">
         <button type="button" class="btn sec" id="btnSalvarLugar">+ SALVAR LUGAR</button>
         <button type="button" class="btn sec hide" id="btnCancelarLugar">Cancelar edição</button>
-        <button type="button" class="btn sec" id="btnVerLugares">VER / EXCLUIR LUGARES</button>
+        <button type="button" class="btn sec" id="btnVerLugares">VER / EXCLUIR LUGARES / PESSOAS</button>
       </div>
       <div class="card">
         <h3 id="rotaTitulo">CRIAR ROTA</h3>
@@ -1006,12 +1006,21 @@ async function salvarLugar(){
   await carregarRotas();
 }
 function abrirLugares(){
-  const html = lugaresCad.length
-    ? lugaresCad.map(l => `<div class="item"><div style="flex:1;min-width:0"><b>${esc(l.nome)}</b><br><small>${esc(l.endereco || '')}</small></div>`
+  const lista = lugaresCad.length
+    ? lugaresCad.map(l => `<div class="item"><div style="flex:1;min-width:0"><b>${esc(l.nome)}</b> <small>(${l.tipo === 'VEM' ? 'PESSOA' : 'LUGAR'})</small><br><small>${esc(l.endereco || '')}</small></div>`
       + `<div style="white-space:nowrap"><button class="btn sec acao" type="button" data-lug-edit="${l.id}">EDITAR</button> `
       + `<button class="btn danger acao" type="button" data-lug-del="${l.id}">EXCLUIR</button></div></div>`).join('')
     : '<p class="muted">Nenhum cadastro.</p>';
-  abrirModal('CADASTROS (' + lugaresCad.length + ')', html);
+  const html = `<button class="btn" type="button" id="btnNovoCadModal">+ CADASTRAR NOVO LUGAR / PESSOA</button>`
+    + `<div style="margin-top:12px">${lista}</div>`;
+  abrirModal('LUGARES / PESSOAS (' + lugaresCad.length + ')', html);
+  const btn = document.getElementById('btnNovoCadModal');
+  if (btn) btn.onclick = () => {
+    limparLugarForm();
+    fecharModal();
+    mostrarTab('rot');
+    setTimeout(() => document.getElementById('btnSalvarLugar').scrollIntoView({behavior: 'smooth', block: 'center'}), 150);
+  };
 }
 async function excluirLugar(id){
   if (!confirm('Excluir este cadastro?')) return;
