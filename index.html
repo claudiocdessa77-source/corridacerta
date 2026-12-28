@@ -60,6 +60,8 @@ input[type=password],input[type=email]{text-transform:none}
 #login .card{width:100%;max-width:380px}
 #login h2{margin:0 0 10px;font-size:18px;color:var(--pri);text-align:center}
 .acao{width:auto;margin:0;padding:6px 10px;font-size:12px}
+input[type=checkbox]{width:auto;margin:0 6px 0 0}
+.chk{display:flex;align-items:center;font-size:12px;color:var(--err);margin-top:6px;cursor:pointer}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -160,8 +162,14 @@ input[type=password],input[type=email]{text-transform:none}
         <input id="lLugar" maxlength="80" placeholder="Ex.: IPÊ" autocomplete="off">
         <label for="lPessoa">Pessoa</label>
         <input id="lPessoa" maxlength="80" placeholder="Ex.: JOÃO DA SILVA" autocomplete="off">
-        <label for="lEnd">Endereço</label>
-        <input id="lEnd" maxlength="160" placeholder="Ex.: AVENIDA DO MATATU, 72, MATATU, SALVADOR - BA" autocomplete="off">
+        <label for="lRua">Endereço (rua, avenida, travessa...)</label>
+        <input id="lRua" maxlength="120" placeholder="Ex.: AVENIDA DO MATATU" autocomplete="off">
+        <div class="row">
+          <div><label for="lNum">Número</label><input id="lNum" maxlength="10" placeholder="Ex.: 72" autocomplete="off"></div>
+          <div><label for="lBairro">Bairro</label><input id="lBairro" maxlength="60" placeholder="Ex.: MATATU" autocomplete="off"></div>
+        </div>
+        <label for="lCidade">Cidade</label>
+        <input id="lCidade" maxlength="60" value="SALVADOR - BA" autocomplete="off">
         <button type="button" class="btn sec" id="btnSalvarLugar">+ SALVAR LUGAR</button>
         <button type="button" class="btn sec hide" id="btnCancelarLugar">Cancelar edição</button>
         <button type="button" class="btn sec" id="btnVerLugares">VER / EXCLUIR LUGARES</button>
@@ -500,20 +508,22 @@ function atualizaPax(){
   $('addPax').textContent = n >= 6 ? 'LIMITE DE 6 ROTEIROS ATINGIDO' : `+ ADICIONAR ROTEIRO (${n}/6)`;
   document.querySelectorAll('.pax .x').forEach(x => x.classList.toggle('hide', n <= 1));
 }
-function addPaxRow(bairro = '', nome = ''){
+function addPaxRow(bairro = '', naoComp = false){
   if (document.querySelectorAll('.pax').length >= 6) return;
   const d = document.createElement('div');
   d.className = 'pax';
   d.innerHTML = `<button type="button" class="x" aria-label="Remover roteiro">×</button>
-    <label class="lbl-pax">${labelPax()}</label><input class="pb" maxlength="60" autocomplete="off" list="lugares">`;
+    <label class="lbl-pax">${labelPax()}</label><input class="pb" maxlength="60" autocomplete="off" list="lugares">
+    <label class="chk"><input type="checkbox" class="nc"> NÃO COMPARECEU</label>`;
   d.querySelector('.pb').value = bairro;
+  d.querySelector('.nc').checked = !!naoComp;
   d.querySelector('.x').onclick = () => { d.remove(); atualizaPax(); };
   $('pax').appendChild(d);
   atualizaPax();
 }
 function lerForm(){
   const passageiros = [...document.querySelectorAll('.pax')]
-    .map(d => ({bairro: d.querySelector('.pb').value.trim()}))
+    .map(d => ({bairro: d.querySelector('.pb').value.trim(), naoCompareceu: d.querySelector('.nc').checked}))
     .filter(p => p.bairro);
   return {
     data: $('data').value,
@@ -565,7 +575,7 @@ function editar(id){
   setTipo(r.tipo);
   setSentido(r.sentido || 'Ida');
   $('pax').innerHTML = '';
-  (r.passageiros.length ? r.passageiros : [{bairro: ''}]).forEach(p => addPaxRow(p.bairro));
+  (r.passageiros.length ? r.passageiros : [{bairro: ''}]).forEach(p => addPaxRow(p.bairro, p.naoCompareceu));
   $('formTitulo').textContent = 'EDITAR CORRIDA';
   $('btnSalvar').textContent = 'Salvar alterações';
   $('btnCancelar').classList.remove('hide');
@@ -623,6 +633,8 @@ const achar = k => lugaresCad.find(x => chaveDe(x) === k || x.nome === k);
 const nomeDe = k => { const l = achar(k); return l ? l.nome : k; };
 // Nas listas de DE e PARA aparece só o nome; o código existe apenas nos cadastros
 const rotulo = k => nomeDe(k);
+// Na corrida: pessoa aparece como "NOME (BAIRRO)"; lugar aparece só com o nome
+const labelCorrida = k => { const l = achar(k); if (!l) return k; return l.tipo === 'VEM' && l.bairro ? `${l.nome} (${l.bairro})` : l.nome; };
 // VAI0001 para lugar, VEM0001 para pessoa, sequência pelos cadastros existentes
 function proximoCodigo(tipo){
   const nums = lugaresCad.filter(l => l.tipo === tipo).map(l => parseInt(String(l.codigo || '').slice(3), 10) || 0);
@@ -800,7 +812,8 @@ async function enviarRota(id){
 let lugarEditId = null;
 function limparLugarForm(){
   lugarEditId = null;
-  $('lLugar').value = ''; $('lPessoa').value = ''; $('lEnd').value = '';
+  $('lLugar').value = ''; $('lPessoa').value = '';
+  $('lRua').value = ''; $('lNum').value = ''; $('lBairro').value = ''; $('lCidade').value = 'SALVADOR - BA';
   $('lugarTitulo').textContent = 'LUGARES / PESSOAS';
   $('btnSalvarLugar').textContent = '+ SALVAR LUGAR';
   $('btnCancelarLugar').classList.add('hide');
@@ -811,7 +824,10 @@ function editarLugar(id){
   lugarEditId = id;
   $('lLugar').value = l.tipo === 'VEM' ? '' : l.nome;
   $('lPessoa').value = l.tipo === 'VEM' ? l.nome : '';
-  $('lEnd').value = l.endereco || '';
+  $('lRua').value = l.rua || l.endereco || '';
+  $('lNum').value = l.numero || '';
+  $('lBairro').value = l.bairro || '';
+  $('lCidade').value = l.cidade || '';
   $('lugarTitulo').textContent = 'EDITAR CADASTRO';
   $('btnSalvarLugar').textContent = 'Salvar alterações';
   $('btnCancelarLugar').classList.remove('hide');
@@ -821,10 +837,16 @@ function editarLugar(id){
 async function salvarLugar(){
   const lugar = $('lLugar').value.trim().toUpperCase();
   const pessoa = $('lPessoa').value.trim().toUpperCase();
-  const endereco = $('lEnd').value.trim().toUpperCase();
+  const end = {
+    rua: $('lRua').value.trim().toUpperCase(),
+    numero: $('lNum').value.trim().toUpperCase(),
+    bairro: $('lBairro').value.trim().toUpperCase(),
+    cidade: $('lCidade').value.trim().toUpperCase()
+  };
+  end.endereco = [end.rua, end.numero, end.bairro, end.cidade].filter(Boolean).join(', ');
   if (lugar && pessoa) return toast('Preencha só LUGAR ou só PESSOA');
   if (!lugar && !pessoa) return toast('Preencha o LUGAR ou a PESSOA');
-  if (!endereco) return toast('Digite o endereço');
+  if (!end.rua || !end.bairro || !end.cidade) return toast('Preencha endereço, bairro e cidade');
   const nome = lugar || pessoa;
   const tipo = lugar ? 'VAI' : 'VEM';
   if (lugaresCad.some(l => l.nome === nome && l.id !== lugarEditId)) return toast('Esse cadastro já existe');
@@ -834,7 +856,7 @@ async function salvarLugar(){
     // Se trocou LUGAR por PESSOA (ou o contrário), o código muda e as rotas são atualizadas
     const codigo = atual.tipo === tipo ? atual.codigo : proximoCodigo(tipo);
     try {
-      await fs.collection('lugares').doc(lugarEditId).update({nome, tipo, codigo, endereco, alteradoEm: new Date().toISOString()});
+      await fs.collection('lugares').doc(lugarEditId).update({nome, tipo, codigo, ...end, alteradoEm: new Date().toISOString()});
       if (codigo !== atual.codigo) {
         for (const r of rotas) {
           const de = listaDe(r).map(k => k === atual.codigo ? codigo : k);
@@ -851,7 +873,7 @@ async function salvarLugar(){
   }
   const codigo = proximoCodigo(tipo);
   try {
-    await fs.collection('lugares').add({nome, tipo, codigo, endereco, motoristaUid: perfil.uid, motoristaNome: perfil.nome, criadoEm: new Date().toISOString()});
+    await fs.collection('lugares').add({nome, tipo, codigo, ...end, motoristaUid: perfil.uid, motoristaNome: perfil.nome, criadoEm: new Date().toISOString()});
   } catch (e) { return toast('Erro ao salvar: ' + e.message); }
   limparLugarForm();
   toast('Cadastrado: ' + codigo);
@@ -898,9 +920,9 @@ async function carregarRotas(){
 function preencherCorridaComRota(){
   const r = rotas.find(x => x.id === $('rotaSel').value);
   if (!r) return;
-  $('destino').value = listaDe(r).map(nomeDe).join(' / ');
+  $('destino').value = listaDe(r).map(labelCorrida).join(' / ');
   $('pax').innerHTML = '';
-  const para = listaPara(r).map(nomeDe);
+  const para = listaPara(r).map(labelCorrida);
   (para.length ? para : ['']).forEach(p => addPaxRow(p));
   toast(r.nome + ' preenchida');
 }
@@ -943,7 +965,7 @@ function filtrados(){
 }
 const itemCorrida = r => `<div class="item" data-edit="${r.id}">
   <div><b>${fmtData(r.data)} · ${esc(r.horario)} — ${esc(r.destino)}</b><br>
-  <small>${r.passageiros.map(p => esc(p.bairro)).join(' / ')}</small></div>
+  <small>${r.passageiros.map(p => esc(p.bairro) + (p.naoCompareceu ? ' (NÃO COMPARECEU)' : '')).join(' / ')}</small></div>
   <div style="text-align:right;white-space:nowrap"><b>${moeda(r.valor)}</b><br><span class="tag ${r.tipo === 'Extra' ? 'extra' : ''}">${r.tipo} · ${r.sentido || 'Ida'}</span></div>
 </div>`;
 
@@ -951,7 +973,7 @@ function renderPainel(){
   const f = filtrados();
   const norm = f.filter(r => r.tipo === 'Normal');
   const ext = f.filter(r => r.tipo === 'Extra');
-  const pax = f.reduce((s, r) => s + r.passageiros.length, 0);
+  const pax = f.reduce((s, r) => s + r.passageiros.filter(p => !p.naoCompareceu).length, 0);
   $('kCorridas').textContent = f.length;
   $('kValor').textContent = moeda(somaValor(f));
   $('kNormal').textContent = norm.length;
