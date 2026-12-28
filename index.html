@@ -865,8 +865,13 @@ async function salvarRota(){
   const existente = rotas.find(r => r.id !== rotaEditId
     && (r.cidade || CIDADE_PADRAO) === cidade
     && chave(listaDe(r), listaPara(r)) === minhaChave);
-  if (existente) return toast('Essa rota já existe: ' + existente.nome);
-  const nome = $('rCodigo').value.trim().toUpperCase() || proximoCodigoRota('ROTA');
+  if (existente) return toast('Essa combinação já existe na ' + existente.nome + '. Troque os lugares para salvar.');
+  // Código: mantém o da rota editada se a combinação não mudou; senão gera um novo automaticamente
+  const original = rotaEditId ? rotas.find(x => x.id === rotaEditId) : null;
+  const mudou = !original
+    || (original.cidade || CIDADE_PADRAO) !== cidade
+    || chave(listaDe(original), listaPara(original)) !== minhaChave;
+  const nome = mudou ? proximoCodigoRota('ROTA') : original.nome;
   const agora = new Date().toISOString();
   const dados = {nome, de: [...multi.de], para: [...multi.para], cidade, alteradoEm: agora};
   try {
