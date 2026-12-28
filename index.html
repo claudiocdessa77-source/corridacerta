@@ -874,27 +874,28 @@ async function excluirLugar(id){
   if ($('modal').classList.contains('show')) abrirLugares();
 }
 async function carregarRotas(){
+  // Rotas e cadastros são carregados separadamente: falha em um não derruba o outro
   try {
-    const [l, r] = await Promise.all([
-      fs.collection('lugares').where('motoristaUid', '==', perfil.uid).get(),
-      fs.collection('rotas').where('motoristaUid', '==', perfil.uid).get()
-    ]);
+    const l = await fs.collection('lugares').where('motoristaUid', '==', perfil.uid).get();
     lugaresCad = l.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => a.nome.localeCompare(b.nome));
-    // Cadastros feitos antes do código recebem VAI automaticamente
-    for (const x of lugaresCad.filter(x => !x.codigo)) {
-      x.tipo = 'VAI';
-      x.codigo = proximoCodigo('VAI');
-      await fs.collection('lugares').doc(x.id).update({tipo: x.tipo, codigo: x.codigo}).catch(() => {});
-    }
+  } catch (e) { toast('Erro ao carregar cadastros: ' + e.message); }
+  try {
+    const r = await fs.collection('rotas').where('motoristaUid', '==', perfil.uid).get();
     rotas = r.docs.map(d => ({id: d.id, ...d.data()}));
-  } catch (e) { toast('Não foi possível carregar cadastros e rotas'); }
+  } catch (e) { toast('Erro ao carregar rotas: ' + e.message); }
+  // Cadastros feitos antes do código recebem VAI automaticamente
+  for (const x of lugaresCad.filter(x => !x.codigo)) {
+    x.tipo = 'VAI';
+    x.codigo = proximoCodigo('VAI');
+    await fs.collection('lugares').doc(x.id).update({tipo: x.tipo, codigo: x.codigo}).catch(() => {});
+  }
   rotas.sort((a, b) => numRota(a.nome) - numRota(b.nome));
   preencherSelects();
   renderRotas();
   renderTodosMulti();
 }
 // Escolher uma rota no registro de corridas preenche empresa (DE) e roteiros (PARA)
-$('rotaSel').onchange = () => {
+function preencherCorridaComRota(){
   const r = rotas.find(x => x.id === $('rotaSel').value);
   if (!r) return;
   $('destino').value = listaDe(r).map(nomeDe).join(' / ');
@@ -902,7 +903,10 @@ $('rotaSel').onchange = () => {
   const para = listaPara(r).map(nomeDe);
   (para.length ? para : ['']).forEach(p => addPaxRow(p));
   toast(r.nome + ' preenchida');
-};
+}
+// 'change' e 'input' juntos: alguns celulares disparam só um dos dois
+$('rotaSel').addEventListener('change', preencherCorridaComRota);
+$('rotaSel').addEventListener('input', preencherCorridaComRota);
 $('btnSalvarLugar').onclick = salvarLugar;
 $('btnCancelarLugar').onclick = () => { limparLugarForm(); toast('Edição cancelada'); };
 $('btnVerLugares').onclick = abrirLugares;
