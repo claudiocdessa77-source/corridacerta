@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a5f">
+<title>Corrida Certa</title>
+<style>
+:root{--pri:#1e3a5f;--acc:#f59e0b;--bg:#f3f4f6;--card:#fff;--txt:#111827;--mut:#6b7280;--err:#dc2626;--line:#e5e7eb}
+*{box-sizing:border-box}
+body{text-transform:uppercase;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:0 0 74px;-webkit-tap-highlight-color:transparent}
+header{background:var(--pri);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{margin:0;font-size:16px}
+header span{font-size:12px;opacity:.85;text-align:right}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);z-index:10}
+nav button{flex:1;padding:12px 2px;border:0;background:none;font-size:12px;color:var(--mut)}
+nav button.on{color:var(--pri);font-weight:700}
+main{padding:12px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+h3{margin:0 0 6px;font-size:15px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;padding:11px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff;color:var(--txt);text-transform:uppercase}
+input[type=password],input[type=email]{text-transform:none}
+#lUser,#nLogin{text-transform:lowercase}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.btn{display:block;width:100%;padding:13px;border:0;border-radius:10px;background:var(--pri);color:#fff;font-size:15px;font-weight:600;margin-top:10px;cursor:pointer}
+.btn:disabled{opacity:.5}
+.btn.sec{background:#e5e7eb;color:var(--txt)}
+.btn.danger{background:var(--err)}
+.pax{position:relative;border:1px dashed #cbd5e1;border-radius:10px;padding:10px;margin-top:8px}
+.pax .x{position:absolute;top:4px;right:6px;background:none;border:0;color:var(--err);font-size:22px;line-height:1;padding:4px}
+.seg{display:flex;border-radius:10px;overflow:hidden;border:1px solid #d1d5db;margin-top:4px}
+.seg button{flex:1;padding:11px 4px;border:0;background:#fff;font-size:13px}
+.seg button.on{background:var(--pri);color:#fff}
+.seg button.extra.on{background:var(--acc);color:#111}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--card);border-radius:12px;padding:14px;text-align:left;border:0;box-shadow:0 1px 2px rgba(0,0,0,.06);width:100%;cursor:pointer;font-family:inherit}
+.kpi:active{transform:scale(.98)}
+.kpi .n{font-size:22px;font-weight:700;color:var(--pri)}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+.kpi.big{grid-column:1/-1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.chips button{padding:7px 12px;border-radius:20px;border:1px solid #d1d5db;background:#fff;font-size:12px}
+.chips button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.item{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.item:last-child{border-bottom:0}
+.item small{color:var(--mut)}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:10px;background:#e5e7eb;margin-top:3px}
+.tag.extra{background:#fde68a}
+.banner{background:#fef3c7;border:1px solid var(--acc);border-radius:10px;padding:12px;margin:12px 12px 0;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.banner button{width:auto;margin:0;padding:8px 12px;font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.modal.show{display:flex}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+.toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:30;font-size:13px;max-width:90%;text-align:center}
+.muted{color:var(--mut);font-size:12px;margin:4px 0 8px}
+.hide{display:none!important}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+#login .card{width:100%;max-width:380px}
+#login h2{margin:0 0 10px;font-size:18px;color:var(--pri);text-align:center}
+.acao{width:auto;margin:0;padding:6px 10px;font-size:12px}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="card">
+    <div style="text-align:center"><span id="logoLogin"></span></div>
+    <h2>CORRIDA CERTA</h2>
+    <label for="lUser">E-mail</label>
+    <input id="lUser" autocomplete="username" autocapitalize="none">
+    <label for="lSenha">Senha</label>
+    <input id="lSenha" type="password" autocomplete="current-password">
+    <button class="btn" id="btnEntrar">Entrar</button>
+    <button class="btn sec" id="btnEsqueci" type="button">Esqueci minha senha</button>
+    <p class="muted" id="lMsg"></p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hide">
+  <header>
+    <div style="display:flex;align-items:center;gap:8px"><span id="logoHeader" style="display:block;line-height:0"></span><h1>CORRIDA CERTA</h1></div>
+    <span id="hUser"></span>
+  </header>
+
+  <div class="banner hide" id="viewBanner">
+    <span id="viewTxt"></span>
+    <button class="btn sec" type="button" id="btnVoltarAdm">VOLTAR AO ADM</button>
+  </div>
+
+  <main>
+    <!-- REGISTRAR -->
+    <section id="tab-reg">
+      <div class="card">
+        <h3 id="formTitulo">NOVA CORRIDA</h3>
+        <form id="form" novalidate autocomplete="off">
+          <div class="row">
+            <div><label for="data">Data</label><input type="date" id="data" required></div>
+            <div><label for="horario">Horário</label><input type="time" id="horario" required></div>
+          </div>
+
+          <label>Sentido da viagem</label>
+          <div class="seg" id="sentido">
+            <button type="button" data-v="Ida" class="on">Ida (bairros → empresa)</button>
+            <button type="button" data-v="Volta">Volta (empresa → bairros)</button>
+          </div>
+
+          <label for="destino" id="lblDestino">Destino (empresa)</label>
+          <input id="destino" maxlength="80" placeholder="Ex.: Fábrica X – Simões Filho">
+
+          <label>Roteiros / passageiros (até 6)</label>
+          <div id="pax"></div>
+          <button type="button" class="btn sec" id="addPax">+ Adicionar roteiro</button>
+
+          <div class="row" style="margin-top:6px">
+            <div>
+              <label for="valorSel">Valor da corrida</label>
+              <select id="valorSel">
+                <option value="50">R$ 50,00</option>
+                <option value="60">R$ 60,00</option>
+                <option value="75" selected>R$ 75,00</option>
+                <option value="80">R$ 80,00</option>
+                <option value="90">R$ 90,00</option>
+                <option value="outro">OUTRO VALOR (DIGITAR)</option>
+              </select>
+              <input id="valorOutro" class="hide" type="text" inputmode="numeric" autocomplete="off" placeholder="0,00" style="margin-top:6px">
+            </div>
+            <div>
+              <label>Tipo</label>
+              <div class="seg" id="tipo">
+                <button type="button" data-v="Normal">Normal</button>
+                <button type="button" data-v="Extra" class="extra">Extra</button>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn" type="submit" id="btnSalvar">Salvar corrida</button>
+          <button class="btn sec hide" type="button" id="btnCancelar">Cancelar edição</button>
+          <button class="btn danger hide" type="button" id="btnExcluir">Excluir corrida</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- PAINEL -->
+    <section id="tab-painel" class="hide">
+      <div class="chips" id="chips">
+        <button type="button" data-p="hoje">Hoje</button>
+        <button type="button" data-p="semana">Semana</button>
+        <button type="button" data-p="mes">Mês</button>
+        <button type="button" data-p="custom">Período</button>
+        <button type="button" data-p="tudo">Tudo</button>
+      </div>
+      <div class="row hide" id="customBox">
+        <div><label for="dDe">De</label><input type="date" id="dDe"></div>
+        <div><label for="dAte">Até</label><input type="date" id="dAte"></div>
+      </div>
+
+      <div class="grid" style="margin-top:10px">
+        <button class="kpi" data-kpi="corridas"><div class="n" id="kCorridas">0</div><div class="l">Corridas</div></button>
+        <button class="kpi" data-kpi="valor"><div class="n" id="kValor">R$ 0,00</div><div class="l">Valor total</div></button>
+        <button class="kpi" data-kpi="normal"><div class="n" id="kNormal">0</div><div class="l">Normal · <span id="vNormal">R$ 0,00</span></div></button>
+        <button class="kpi" data-kpi="extra"><div class="n" id="kExtra">0</div><div class="l">Extra · <span id="vExtra">R$ 0,00</span></div></button>
+        <button class="kpi big" data-kpi="pax"><div class="n" id="kPax">0</div><div class="l">Passageiros transportados</div></button>
+      </div>
+
+      <h3 style="margin:18px 4px 8px">Corridas do período</h3>
+      <div class="card" id="listaPainel"></div>
+    </section>
+
+    <!-- ADM -->
+    <section id="tab-admin" class="hide">
+      <div class="card">
+        <h3>MOTORISTAS</h3>
+        <p class="muted">Toque no nome para ver o painel e as corridas dele.</p>
+        <div id="listaMotoristas"></div>
+      </div>
+
+      <div class="card">
+        <h3>CRIAR MOTORISTA</h3>
+        <label for="nNome">Nome completo</label>
+        <input id="nNome" maxlength="60">
+        <label for="nLogin">E-mail do motorista (para receber o link de senha)</label>
+        <input id="nLogin" type="email" maxlength="80" autocapitalize="none" autocomplete="off">
+        <label for="nSenha">Senha inicial (mínimo 6 caracteres)</label>
+        <input id="nSenha" type="password" autocomplete="new-password">
+        <button class="btn" type="button" id="btnCriar">Criar motorista</button>
+      </div>
+
+      <div class="card">
+        <h3>TODAS AS CORRIDAS</h3>
+        <label for="fMotorista">Filtrar por motorista</label>
+        <select id="fMotorista"></select>
+        <div id="listaTodas" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <!-- CONTA -->
+    <section id="tab-conta" class="hide">
+      <div class="card">
+        <h3>MINHA CONTA</h3>
+        <p class="muted" id="cDados"></p>
+        <label for="cSenha">Nova senha (mínimo 6 caracteres)</label>
+        <input id="cSenha" type="password" autocomplete="new-password">
+        <button class="btn sec" type="button" id="btnSenha">Trocar senha</button>
+      </div>
+      <div class="card">
+        <h3>EXPORTAR</h3>
+        <p class="muted">Baixa um arquivo com as corridas do usuário que está na tela.</p>
+        <button class="btn sec" type="button" id="btnExportar">Baixar corridas (JSON)</button>
+      </div>
+      <div class="card">
+        <button class="btn danger" type="button" id="btnSair">Sair</button>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button type="button" data-tab="reg" class="on">➕ Registrar</button>
+    <button type="button" data-tab="painel">📊 Painel</button>
+    <button type="button" data-tab="admin" class="so-adm hide">⚙️ ADM</button>
+    <button type="button" data-tab="conta">👤 Conta</button>
+  </nav>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <div class="row" style="align-items:center;margin-bottom:8px">
+      <h3 id="mTitulo" style="margin:0;flex:1"></h3>
+      <button type="button" class="btn sec acao" style="flex:none" onclick="fecharModal()">FECHAR</button>
+    </div>
+    <div id="mCorpo"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== CONFIGURAÇÃO DO FIREBASE (cole aqui os dados do seu projeto) ===== */
+const FIREBASE_CONFIG = {
+  apiKey: "COLE_AQUI",
+  authDomain: "COLE_AQUI",
+  projectId: "COLE_AQUI",
+  appId: "COLE_AQUI"
+};
+const DOMINIO = '@corridas-app.com';   // usuário "otavio" vira "otavio@corridas-app.com"
+const PRESETS = ['50', '60', '75', '80', '90'];
+const VALOR_PADRAO = 75;
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth = firebase.auth();
+auth.languageCode = 'pt-BR';
+const fs = firebase.firestore();
+fs.enablePersistence().catch(() => {});
+
+/* ===== Estado ===== */
+let perfil = null;    // usuário logado: {uid, nome, login, role, ativo}
+let alvo = null;      // cujos dados estão na tela: {uid, nome}
+let corridas = [];    // corridas do alvo
+let usuarios = [];    // (ADM) todos os usuários
+let todas = [];       // (ADM) todas as corridas
+let editId = null;
+let tipoAtual = 'Normal';
+let sentidoAtual = 'Ida';
+let per = {tipo: 'mes', de: '', ate: ''};
+let tT;
+
+/* ===== Utilitários ===== */
+const $ = id => document.getElementById(id);
+const moeda = v => Number(v || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtData = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+const isoDe = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const hojeISO = () => isoDe(new Date());
+const agoraHHMM = () => new Date().toTimeString().slice(0, 5);
+const isAdmin = () => !!perfil && perfil.role === 'admin';
+const somaValor = lista => lista.reduce((s, r) => s + Number(r.valor), 0);
+function toast(m){ const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(tT); tT = setTimeout(() => t.style.display = 'none', 2600); }
+function baixar(blob, nome){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/* ===== Valor: presets + "outro" com vírgula automática ===== */
+function fmtCentavos(cents){
+  const n = Number(cents || 0) / 100;
+  return n ? n.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '';
+}
+function parseValor(s){
+  const d = String(s).replace(/\D/g, '');
+  return d ? Number(d) / 100 : NaN;
+}
+function getValor(){
+  return $('valorSel').value === 'outro' ? parseValor($('valorOutro').value) : Number($('valorSel').value);
+}
+function setValor(v){
+  const cents = Math.round(Number(v) * 100);
+  if (cents % 100 === 0 && PRESETS.includes(String(cents / 100))) {
+    $('valorSel').value = String(cents / 100);
+    $('valorOutro').classList.add('hide');
+    $('valorOutro').value = '';
+  } else {
+    $('valorSel').value = 'outro';
+    $('valorOutro').classList.remove('hide');
+    $('valorOutro').value = fmtCentavos(cents);
+  }
+}
+$('valorSel').addEventListener('change', () => {
+  const outro = $('valorSel').value === 'outro';
+  $('valorOutro').classList.toggle('hide', !outro);
+  if (outro) $('valorOutro').focus();
+});
+$('valorOutro').addEventListener('input', e => {
+  e.target.value = fmtCentavos(e.target.value.replace(/\D/g, '').slice(0, 11));
+});
+
+/* ===== Identidade visual: logo Corrida Certa ===== */
+const ICONE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+  + '<rect width="512" height="512" rx="112" fill="#1e3a5f"/>'
+  + '<rect x="96" y="380" width="320" height="10" rx="5" fill="#ffffff" fill-opacity=".35"/>'
+  + '<path d="M120 300 Q120 262 158 258 L190 214 Q198 204 212 204 L300 204 Q314 204 322 214 L354 258 Q392 262 392 300 L392 330 Q392 342 380 342 L132 342 Q120 342 120 330 Z" fill="#f59e0b"/>'
+  + '<path d="M202 258 L224 226 L286 226 L310 258 Z" fill="#1e3a5f" fill-opacity=".85"/>'
+  + '<rect x="368" y="284" width="16" height="10" rx="3" fill="#fef3c7"/>'
+  + '<circle cx="178" cy="342" r="36" fill="#111827"/><circle cx="178" cy="342" r="14" fill="#e5e7eb"/>'
+  + '<circle cx="334" cy="342" r="36" fill="#111827"/><circle cx="334" cy="342" r="14" fill="#e5e7eb"/>'
+  + '<circle cx="392" cy="140" r="70" fill="#16a34a" stroke="#ffffff" stroke-width="14"/>'
+  + '<path d="M356 142 L382 168 L430 114" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>'
+  + '</svg>';
+(function aplicarLogo(){
+  $('logoLogin').innerHTML = ICONE_SVG.replace('<svg ', '<svg width="88" height="88" ');
+  $('logoHeader').innerHTML = ICONE_SVG.replace('<svg ', '<svg width="30" height="30" ');
+  const link = document.createElement('link');
+  link.rel = 'icon';
+  link.type = 'image/svg+xml';
+  link.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ICONE_SVG);
+  document.head.appendChild(link);
+})();
+
+/* ===== Login ===== */
+async function entrar(){
+  // Aceita o e-mail completo; usuário antigo (sem @) recebe o domínio padrão
+  const digitado = $('lUser').value.trim().toLowerCase();
+  const u = digitado.includes('@') ? digitado : digitado.replace(/\s+/g, '.') + DOMINIO;
+  const s = $('lSenha').value;
+  if (!u || !s) { $('lMsg').textContent = 'Informe usuário e senha.'; return; }
+  $('lMsg').textContent = 'Entrando...';
+  try { await auth.signInWithEmailAndPassword(u, s); }
+  catch (e) { $('lMsg').textContent = 'Usuário ou senha incorretos.'; }
+}
+$('btnEntrar').onclick = entrar;
+$('btnEsqueci').onclick = async () => {
+  const v = $('lUser').value.trim().toLowerCase();
+  if (!v.includes('@')) { $('lMsg').textContent = 'Digite seu e-mail no campo acima para receber o link.'; return; }
+  try {
+    await auth.sendPasswordResetEmail(v);
+    $('lMsg').textContent = 'Se o e-mail estiver cadastrado, você vai receber o link para criar uma nova senha. Verifique também a caixa de spam.';
+  } catch (e) {
+    $('lMsg').textContent = 'Não foi possível enviar agora. Tente de novo mais tarde.';
+  }
+};
+$('lSenha').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+$('lUser').addEventListener('input', e => { e.target.value = e.target.value.toLowerCase(); });
+
+auth.onAuthStateChanged(async user => {
+  if (!user) {
+    perfil = null; alvo = null;
+    $('app').classList.add('hide'); $('login').classList.remove('hide');
+    return;
+  }
+  try {
+    const snap = await fs.collection('usuarios').doc(user.uid).get();
+    const p = snap.data();
+    if (!p || p.ativo === false) {
+      await auth.signOut();
+      $('lMsg').textContent = 'Conta inativa ou sem cadastro. Procure o administrador.';
+      return;
+    }
+    perfil = {uid: user.uid, ...p};
+    alvo = {uid: perfil.uid, nome: perfil.nome};
+    $('lSenha').value = ''; $('lMsg').textContent = '';
+    $('login').classList.add('hide'); $('app').classList.remove('hide');
+    $('hUser').textContent = perfil.nome + (isAdmin() ? ' (ADM)' : '');
+    document.querySelectorAll('.so-adm').forEach(el => el.classList.toggle('hide', !isAdmin()));
+    initDatas();
+    limparForm();
+    mostrarTab('reg');
+    await recarregar();
+  } catch (e) {
+    $('lMsg').textContent = 'Erro ao carregar seu cadastro. Verifique a conexão.';
+  }
+});
+
+async function sair(){ await auth.signOut(); }
+$('btnSair').onclick = sair;
+
+/* ===== Dados ===== */
+async function recarregar(){
+  try {
+    const s = await fs.collection('corridas').where('motoristaUid', '==', alvo.uid).get();
+    corridas = s.docs.map(d => ({id: d.id, ...d.data()}));
+  } catch (e) { toast('Não foi possível carregar as corridas'); }
+  atualizaBanner();
+  renderPainel();
+}
+function atualizaBanner(){
+  const va = !!alvo && !!perfil && alvo.uid !== perfil.uid;
+  $('viewBanner').classList.toggle('hide', !va);
+  if (va) $('viewTxt').textContent = 'VISUALIZANDO: ' + alvo.nome;
+}
+$('btnVoltarAdm').onclick = async () => {
+  alvo = {uid: perfil.uid, nome: perfil.nome};
+  mostrarTab('admin');
+  await recarregar();
+};
+
+/* ===== Navegação ===== */
+function mostrarTab(t){
+  ['reg', 'painel', 'admin', 'conta'].forEach(x => $('tab-' + x).classList.toggle('hide', x !== t));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (t === 'painel') renderPainel();
+  if (t === 'admin' && isAdmin()) carregarAdmin();
+  if (t === 'conta') renderConta();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => mostrarTab(b.dataset.tab));
+
+/* ===== Formulário ===== */
+function setTipo(v){ tipoAtual = v; document.querySelectorAll('#tipo button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function labelPax(){ return sentidoAtual === 'Ida' ? 'Roteiro (bairro de embarque)' : 'Roteiro (bairro de desembarque)'; }
+function setSentido(v){
+  sentidoAtual = v;
+  document.querySelectorAll('#sentido button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('lblDestino').textContent = v === 'Ida' ? 'Destino (empresa)' : 'Origem (empresa)';
+  document.querySelectorAll('.lbl-pax').forEach(l => l.textContent = labelPax());
+}
+function atualizaPax(){
+  const n = document.querySelectorAll('.pax').length;
+  $('addPax').disabled = n >= 6;
+  $('addPax').textContent = n >= 6 ? 'LIMITE DE 6 ROTEIROS ATINGIDO' : `+ ADICIONAR ROTEIRO (${n}/6)`;
+  document.querySelectorAll('.pax .x').forEach(x => x.classList.toggle('hide', n <= 1));
+}
+function addPaxRow(bairro = '', nome = ''){
+  if (document.querySelectorAll('.pax').length >= 6) return;
+  const d = document.createElement('div');
+  d.className = 'pax';
+  d.innerHTML = `<button type="button" class="x" aria-label="Remover roteiro">×</button>
+    <label class="lbl-pax">${labelPax()}</label><input class="pb" maxlength="50" autocomplete="off">
+    <label>Nome do passageiro</label><input class="pn" maxlength="60" autocomplete="off">`;
+  d.querySelector('.pb').value = bairro;
+  d.querySelector('.pn').value = nome;
+  d.querySelector('.x').onclick = () => { d.remove(); atualizaPax(); };
+  $('pax').appendChild(d);
+  atualizaPax();
+}
+function lerForm(){
+  const passageiros = [...document.querySelectorAll('.pax')]
+    .map(d => ({bairro: d.querySelector('.pb').value.trim(), nome: d.querySelector('.pn').value.trim()}))
+    .filter(p => p.bairro || p.nome);
+  return {
+    data: $('data').value,
+    horario: $('horario').value,
+    destino: $('destino').value.trim(),
+    passageiros,
+    valor: getValor(),
+    tipo: tipoAtual,
+    sentido: sentidoAtual
+  };
+}
+function validar(r){
+  if (!r.data) return 'Informe a data.';
+  if (!r.horario) return 'Informe o horário.';
+  if (!r.destino) return 'Informe o destino.';
+  if (!r.passageiros.length) return 'Informe ao menos um roteiro e passageiro.';
+  if (r.passageiros.some(p => !p.bairro || !p.nome)) return 'Preencha bairro e nome em todos os roteiros.';
+  if (!(r.valor > 0)) return 'Informe o valor da corrida.';
+  return null;
+}
+function limparForm(){
+  editId = null;
+  $('destino').value = '';
+  $('horario').value = agoraHHMM();
+  setValor(VALOR_PADRAO);
+  setTipo('Normal');
+  setSentido('Ida');
+  $('pax').innerHTML = '';
+  addPaxRow();
+  $('formTitulo').textContent = 'NOVA CORRIDA';
+  $('btnSalvar').textContent = 'Salvar corrida';
+  $('btnCancelar').classList.add('hide');
+  $('btnExcluir').classList.add('hide');
+}
+function editar(id){
+  const r = [...corridas, ...todas].find(x => x.id === id);
+  if (!r) return;
+  if (r.motoristaUid !== alvo.uid) {
+    alvo = {uid: r.motoristaUid, nome: r.motoristaNome || ''};
+    recarregar();
+  }
+  editId = id;
+  $('data').value = r.data;
+  $('horario').value = r.horario;
+  $('destino').value = r.destino;
+  setValor(r.valor);
+  setTipo(r.tipo);
+  setSentido(r.sentido || 'Ida');
+  $('pax').innerHTML = '';
+  (r.passageiros.length ? r.passageiros : [{bairro: '', nome: ''}]).forEach(p => addPaxRow(p.bairro, p.nome));
+  $('formTitulo').textContent = 'EDITAR CORRIDA';
+  $('btnSalvar').textContent = 'Salvar alterações';
+  $('btnCancelar').classList.remove('hide');
+  $('btnExcluir').classList.remove('hide');
+  fecharModal();
+  mostrarTab('reg');
+}
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const r = lerForm();
+  const erro = validar(r);
+  if (erro) return toast(erro);
+  const agora = new Date().toISOString();
+  try {
+    if (editId) {
+      await fs.collection('corridas').doc(editId).update({...r, alteradoEm: agora});
+    } else {
+      await fs.collection('corridas').add({...r, motoristaUid: alvo.uid, motoristaNome: alvo.nome, criadoEm: agora, alteradoEm: agora});
+    }
+  } catch (err) { return toast('Erro ao salvar: ' + err.message); }
+  toast(editId ? 'Corrida atualizada' : 'Corrida salva');
+  limparForm();
+  await recarregar();
+  if (isAdmin()) carregarAdmin();
+});
+$('btnCancelar').onclick = () => { limparForm(); toast('Edição cancelada'); };
+$('btnExcluir').onclick = async () => {
+  if (!editId) return;
+  if (!confirm('Excluir esta corrida? Não poderá ser desfeito.')) return;
+  try { await fs.collection('corridas').doc(editId).delete(); }
+  catch (err) { return toast('Erro ao excluir: ' + err.message); }
+  limparForm();
+  toast('Corrida excluída');
+  await recarregar();
+  if (isAdmin()) carregarAdmin();
+};
+$('addPax').onclick = () => addPaxRow();
+document.querySelectorAll('#tipo button').forEach(b => b.onclick = () => setTipo(b.dataset.v));
+document.querySelectorAll('#sentido button').forEach(b => b.onclick = () => setSentido(b.dataset.v));
+
+/* ===== Painel ===== */
+function initDatas(){
+  per.de = hojeISO().slice(0, 8) + '01';
+  per.ate = hojeISO();
+  $('dDe').value = per.de;
+  $('dAte').value = per.ate;
+  $('data').value = hojeISO();
+}
+function intervalo(){
+  const h = hojeISO(), base = h.slice(0, 8);
+  switch (per.tipo) {
+    case 'hoje': return [h, h];
+    case 'semana': { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [isoDe(d), h]; }
+    case 'mes': return [base + '01', base + '31'];
+    case 'custom': return [per.de || '0000-01-01', per.ate || '9999-12-31'];
+    default: return ['0000-01-01', '9999-12-31'];
+  }
+}
+function filtrados(){
+  const [a, b] = intervalo();
+  return corridas
+    .filter(r => r.data >= a && r.data <= b)
+    .sort((x, y) => (y.data + y.horario).localeCompare(x.data + x.horario));
+}
+const itemCorrida = r => `<div class="item" data-edit="${r.id}">
+  <div><b>${fmtData(r.data)} · ${esc(r.horario)} — ${esc(r.destino)}</b><br>
+  <small>${r.passageiros.map(p => esc(p.bairro) + ': ' + esc(p.nome)).join(' • ')}</small></div>
+  <div style="text-align:right;white-space:nowrap"><b>${moeda(r.valor)}</b><br><span class="tag ${r.tipo === 'Extra' ? 'extra' : ''}">${r.tipo} · ${r.sentido || 'Ida'}</span></div>
+</div>`;
+
+function renderPainel(){
+  const f = filtrados();
+  const norm = f.filter(r => r.tipo === 'Normal');
+  const ext = f.filter(r => r.tipo === 'Extra');
+  const pax = f.reduce((s, r) => s + r.passageiros.length, 0);
+  $('kCorridas').textContent = f.length;
+  $('kValor').textContent = moeda(somaValor(f));
+  $('kNormal').textContent = norm.length;
+  $('vNormal').textContent = moeda(somaValor(norm));
+  $('kExtra').textContent = ext.length;
+  $('vExtra').textContent = moeda(somaValor(ext));
+  $('kPax').textContent = pax;
+  document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.p === per.tipo));
+  $('customBox').classList.toggle('hide', per.tipo !== 'custom');
+  $('listaPainel').innerHTML = f.length ? f.map(itemCorrida).join('') : '<p class="muted">Nenhuma corrida no período.</p>';
+}
+function openKpi(t){
+  const f = filtrados();
+  if (t === 'pax') {
+    const itens = f.flatMap(r => r.passageiros.map(p => `<div class="item" data-edit="${r.id}">
+      <div><b>${esc(p.nome)}</b><br><small>${r.sentido === 'Volta' ? esc(r.destino) + ' → ' + esc(p.bairro) : esc(p.bairro) + ' → ' + esc(r.destino)}</small></div>
+      <div style="text-align:right;white-space:nowrap"><small>${fmtData(r.data)}<br>${esc(r.horario)}</small></div></div>`));
+    abrirModal(`PASSAGEIROS (${itens.length})`, itens.join('') || '<p class="muted">Nenhum passageiro no período.</p>');
+    return;
+  }
+  const mapa = {
+    corridas: ['CORRIDAS DO PERÍODO', f],
+    valor: ['VALOR TOTAL DO PERÍODO', f],
+    normal: ['CORRIDAS NORMAL', f.filter(r => r.tipo === 'Normal')],
+    extra: ['CORRIDAS EXTRA', f.filter(r => r.tipo === 'Extra')]
+  };
+  const [titulo, lista] = mapa[t];
+  abrirModal(`${titulo} — ${lista.length} · ${moeda(somaValor(lista))}`,
+    lista.map(itemCorrida).join('') || '<p class="muted">Nenhuma corrida.</p>');
+}
+function abrirModal(t, h){ $('mTitulo').textContent = t; $('mCorpo').innerHTML = h; $('modal').classList.add('show'); }
+function fecharModal(){ $('modal').classList.remove('show'); }
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') fecharModal(); });
+
+// Todo card/número é clicável; itens abrem o registro; ADM: motoristas e ações
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-kpi]');
+  if (k) return openKpi(k.dataset.kpi);
+  const ed = e.target.closest('[data-edit]');
+  if (ed) return editar(ed.dataset.edit);
+  const ver = e.target.closest('[data-ver]');
+  if (ver) return verComo(ver.dataset.ver, ver.dataset.nome);
+  const at = e.target.closest('[data-ativo]');
+  if (at) return alternarAtivo(at.dataset.ativo);
+});
+document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { per.tipo = b.dataset.p; renderPainel(); });
+$('dDe').onchange = () => { per.de = $('dDe').value; renderPainel(); };
+$('dAte').onchange = () => { per.ate = $('dAte').value; renderPainel(); };
+
+/* ===== ADM ===== */
+async function carregarAdmin(){
+  try {
+    const [u, c] = await Promise.all([fs.collection('usuarios').get(), fs.collection('corridas').get()]);
+    usuarios = u.docs.map(d => ({uid: d.id, ...d.data()})).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+    todas = c.docs.map(d => ({id: d.id, ...d.data()}));
+  } catch (e) { return toast('Não foi possível carregar os dados do ADM'); }
+  renderAdmin();
+}
+function renderAdmin(){
+  $('listaMotoristas').innerHTML = usuarios.map(u => {
+    const mine = todas.filter(r => r.motoristaUid === u.uid);
+    const inativo = u.ativo === false;
+    return `<div class="item">
+      <div data-ver="${u.uid}" data-nome="${esc(u.nome)}" style="flex:1;cursor:pointer">
+        <b>${esc(u.nome)}</b> <span class="tag">${u.role === 'admin' ? 'ADM' : 'MOTORISTA'}</span>${inativo ? ' <span class="tag extra">INATIVO</span>' : ''}<br>
+        <small>${esc(u.login)} · ${mine.length} CORRIDAS</small>
+      </div>
+      <div style="text-align:right;white-space:nowrap">
+        <b>${moeda(somaValor(mine))}</b><br>
+        ${u.uid === perfil.uid ? '' : `<button class="btn sec acao" type="button" data-ativo="${u.uid}">${inativo ? 'ATIVAR' : 'DESATIVAR'}</button>`}
+      </div>
+    </div>`;
+  }).join('') || '<p class="muted">Nenhum usuário cadastrado.</p>';
+
+  const sel = $('fMotorista').value;
+  $('fMotorista').innerHTML = '<option value="">TODOS</option>' +
+    usuarios.map(u => `<option value="${u.uid}">${esc(u.nome)}</option>`).join('');
+  $('fMotorista').value = sel;
+  renderTodas();
+}
+function renderTodas(){
+  const sel = $('fMotorista').value;
+  const lista = todas
+    .filter(r => !sel || r.motoristaUid === sel)
+    .sort((x, y) => (y.data + y.horario).localeCompare(x.data + x.horario));
+  $('listaTodas').innerHTML = lista.length
+    ? lista.map(r => itemCorrida(r).replace('<small>', `<small>${esc(r.motoristaNome || '')} · `)).join('')
+    : '<p class="muted">Nenhuma corrida.</p>';
+}
+$('fMotorista').onchange = renderTodas;
+
+async function verComo(uid, nome){
+  alvo = {uid, nome};
+  fecharModal();
+  mostrarTab('painel');
+  await recarregar();
+}
+async function alternarAtivo(uid){
+  const u = usuarios.find(x => x.uid === uid);
+  if (!u || uid === perfil.uid) return toast('Não é possível desativar a própria conta');
+  const novo = u.ativo === false;
+  try { await fs.collection('usuarios').doc(uid).update({ativo: novo}); }
+  catch (e) { return toast('Erro: ' + e.message); }
+  u.ativo = novo;
+  renderAdmin();
+  toast(novo ? 'Conta ativada' : 'Conta desativada');
+}
+$('btnCriar').onclick = criarMotorista;
+async function criarMotorista(){
+  const nome = $('nNome').value.trim();
+  const email = $('nLogin').value.trim().toLowerCase();
+  const senha = $('nSenha').value;
+  if (!nome) return toast('Informe o nome');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('E-mail inválido');
+  if (senha.length < 6) return toast('A senha precisa ter no mínimo 6 caracteres');
+  if (usuarios.some(u => u.email === email || u.login === email)) return toast('Esse e-mail já está cadastrado');
+  // App secundário: cria a conta sem derrubar a sessão do ADM
+  const sec = firebase.initializeApp(FIREBASE_CONFIG, 'criador-' + Date.now());
+  try {
+    const cred = await sec.auth().createUserWithEmailAndPassword(email, senha);
+    await fs.collection('usuarios').doc(cred.user.uid).set({
+      nome, email, login: email, role: 'motorista', ativo: true, criadoEm: new Date().toISOString()
+    });
+    $('nNome').value = ''; $('nLogin').value = ''; $('nSenha').value = '';
+    toast('Motorista criado');
+    await carregarAdmin();
+  } catch (e) {
+    toast(e.code === 'auth/email-already-in-use' ? 'Esse usuário já existe' : 'Erro ao criar: ' + e.message);
+  } finally {
+    await sec.auth().signOut().catch(() => {});
+    await sec.delete().catch(() => {});
+  }
+}
+
+/* ===== Conta ===== */
+function renderConta(){
+  $('cDados').textContent = `${perfil.nome} · USUÁRIO: ${perfil.login}`;
+}
+$('btnSenha').onclick = async () => {
+  const nova = $('cSenha').value;
+  if (nova.length < 6) return toast('A senha precisa ter no mínimo 6 caracteres');
+  try {
+    await auth.currentUser.updatePassword(nova);
+    $('cSenha').value = '';
+    toast('Senha alterada');
+  } catch (e) {
+    toast(e.code === 'auth/requires-recent-login' ? 'Saia e entre novamente para trocar a senha' : 'Erro: ' + e.message);
+  }
+};
+$('btnExportar').onclick = () => {
+  const conteudo = JSON.stringify({app: 'Registro de Corridas', motorista: alvo.nome, geradoEm: new Date().toISOString(), registros: corridas}, null, 2);
+  baixar(new Blob([conteudo], {type: 'application/json'}), `corridas-${alvo.nome.replace(/\s+/g, '-').toLowerCase() || 'backup'}-${hojeISO()}.json`);
+  toast('Arquivo baixado');
+};
+
+</script>
+</body>
+</html>
