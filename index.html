@@ -235,7 +235,7 @@ input:focus,select:focus{outline:none;border-color:var(--pri2);box-shadow:0 0 0 
         <button type="button" class="btn sec hide" id="btnCancelarRota">Cancelar edição</button>
       </div>
       <div class="card">
-        <h3>MINHAS ROTAS</h3>
+        <h3>ROTAS CADASTRADAS</h3>
         <div id="listaRotas"></div>
       </div>
     </section>
@@ -707,6 +707,8 @@ let rotaEditId = null;
 let multi = {de: [], para: []};   // códigos escolhidos
 let codigoEditado = false;
 const CIDADE_PADRAO = 'Salvador, BA';
+// Rotas e lugares são compartilhados; só quem criou (ou o ADM) edita e exclui
+const podeMexer = x => isAdmin() || x.motoristaUid === perfil.uid;
 const numRota = nome => parseInt((String(nome).match(/(\d+)/) || [0, 0])[1], 10);
 const proximoNumeroRota = () => rotas.reduce((m, r) => Math.max(m, numRota(r.nome)), 0) + 1;
 const listaDe = r => Array.isArray(r.de) ? r.de : (r.de ? [r.de] : []);
@@ -820,10 +822,10 @@ function renderRotas(){
       <small>PARA: ${esc(listaPara(r).map(rotulo).join(' / ') || '—')}</small>
     </div>
     <div style="text-align:right;white-space:nowrap">
-      <button class="btn sec acao" type="button" data-rota-edit="${r.id}">EDITAR</button>
+      ${podeMexer(r) ? `<button class="btn sec acao" type="button" data-rota-edit="${r.id}">EDITAR</button>` : ''}
       <button class="btn sec acao" type="button" data-rota-arq="${r.id}">ARQUIVO</button>
       <button class="btn sec acao" type="button" data-rota-send="${r.id}">ENVIAR</button>
-      <button class="btn danger acao" type="button" data-rota-del="${r.id}">EXCLUIR</button>
+      ${podeMexer(r) ? `<button class="btn danger acao" type="button" data-rota-del="${r.id}">EXCLUIR</button>` : ''}
     </div>
   </div>`).join('') : '<p class="muted">Nenhuma rota cadastrada.</p>';
 }
@@ -856,8 +858,15 @@ function editarRota(id){
 async function salvarRota(){
   if (!multi.de.length) return toast('Escolha ao menos um lugar em DE');
   if (!multi.para.length) return toast('Escolha ao menos um lugar em PARA');
-  const nome = $('rCodigo').value.trim().toUpperCase() || proximoCodigoRota('ROTA');
   const cidade = $('rCidade').value.trim() || CIDADE_PADRAO;
+  // Verifica se já existe rota com os mesmos DE e PARA (ordem não importa)
+  const chave = (de, para) => [...de].sort().join('|') + '>' + [...para].sort().join('|');
+  const minhaChave = chave(multi.de, multi.para);
+  const existente = rotas.find(r => r.id !== rotaEditId
+    && (r.cidade || CIDADE_PADRAO) === cidade
+    && chave(listaDe(r), listaPara(r)) === minhaChave);
+  if (existente) return toast('Essa rota já existe: ' + existente.nome);
+  const nome = $('rCodigo').value.trim().toUpperCase() || proximoCodigoRota('ROTA');
   const agora = new Date().toISOString();
   const dados = {nome, de: [...multi.de], para: [...multi.para], cidade, alteradoEm: agora};
   try {
@@ -982,11 +991,11 @@ async function excluirLugar(id){
 async function carregarRotas(){
   // Rotas e cadastros são carregados separadamente: falha em um não derruba o outro
   try {
-    const l = await fs.collection('lugares').where('motoristaUid', '==', perfil.uid).get();
+    const l = await fs.collection('lugares').get();
     lugaresCad = l.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => a.nome.localeCompare(b.nome));
   } catch (e) { toast('Erro ao carregar cadastros: ' + e.message); }
   try {
-    const r = await fs.collection('rotas').where('motoristaUid', '==', perfil.uid).get();
+    const r = await fs.collection('rotas').get();
     rotas = r.docs.map(d => ({id: d.id, ...d.data()}));
   } catch (e) { toast('Erro ao carregar rotas: ' + e.message); }
   // Cadastros feitos antes do código recebem VAI automaticamente
